@@ -12,5 +12,9 @@ public interface ILlmRequestQuirk
     string Id { get; }
 
     /// <summary>把 <paramref name="inner"/> 包一层。</summary>
+    /// <remarks>
+    /// 返回的包装链由本次调用释放；实现必须把 Dispose 传递给 inner。
+    /// 若构造期间抛错，实现负责清理尚未返回的资源；共享 transport 已由库隔离，不会被级联释放。
+    /// </remarks>
     HttpMessageHandler Wrap(HttpMessageHandler inner, LlmQuirkContext context);
 }

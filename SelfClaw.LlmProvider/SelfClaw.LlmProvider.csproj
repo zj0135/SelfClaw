@@ -7,6 +7,8 @@
     <IsPackable>true</IsPackable>
     <RootNamespace>SelfClaw.LlmProvider</RootNamespace>
     <AssemblyName>SelfClaw.LlmProvider</AssemblyName>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Standalone .NET clients for chat, images, embeddings and model discovery.</Description>
     <NoWarn>$(NoWarn);MEAI001;OPENAI001;SCME0001</NoWarn>
   </PropertyGroup>
 
@@ -17,6 +19,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="SelfClaw.Tests" />
+    <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 
 </Project>

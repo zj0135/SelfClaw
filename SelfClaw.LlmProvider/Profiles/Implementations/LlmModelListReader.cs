@@ -19,7 +19,6 @@ internal static class LlmModelListReader
     internal static Task<IReadOnlyList<LlmModelDescriptor>> ReadAsync(
         HttpClient httpClient,
         LlmConnection connection,
-        LlmVendorDescriptor vendor,
         LlmVendorModelListing listing,
         CancellationToken cancellationToken) =>
         listing.Protocol == LlmVendorModelListing.Anthropic
@@ -33,7 +32,6 @@ internal static class LlmModelListReader
         CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, BuildUri(connection.Endpoint, listing.Path, null));
-        ApplyOpenAiCredential(request, connection);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
         using var response = await httpClient
@@ -91,7 +89,6 @@ internal static class LlmModelListReader
         {
             using var request = new HttpRequestMessage(
                 HttpMethod.Get, BuildUri(connection.Endpoint, listing.Path, afterId));
-            request.Headers.TryAddWithoutValidation("x-api-key", connection.Credential.Value);
             request.Headers.TryAddWithoutValidation("anthropic-version", AnthropicVersion);
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
@@ -146,31 +143,12 @@ internal static class LlmModelListReader
         return models;
     }
 
-    private static void ApplyOpenAiCredential(HttpRequestMessage request, LlmConnection connection)
-    {
-        switch (connection.Credential.Kind)
-        {
-            case LlmCredentialKind.Bearer:
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", connection.Credential.Value);
-                break;
-            case LlmCredentialKind.Header when connection.Credential.Name is { Length: > 0 } headerName:
-                request.Headers.TryAddWithoutValidation(headerName, connection.Credential.Value);
-                break;
-            case LlmCredentialKind.Query when connection.Credential.Name is { Length: > 0 } queryName:
-                request.RequestUri = BuildUri(
-                    request.RequestUri!, connection.Credential.Name, connection.Credential.Value);
-                break;
-        }
-    }
-
     private static Uri BuildUri(Uri endpoint, string path, string? afterId)
     {
-        var builder = new UriBuilder(
-            $"{endpoint.AbsoluteUri.TrimEnd('/')}/{path.TrimStart('/')}");
-        builder.Query = afterId is null
-            ? $"limit={PageSize}"
-            : $"limit={PageSize}&after_id={Uri.EscapeDataString(afterId)}";
-        return builder.Uri;
+        var builder = new UriBuilder(endpoint);
+        builder.Path = $"{builder.Path.TrimEnd('/')}/{path.TrimStart('/')}";
+        var uri = RequestUriQuery.SetValue(builder.Uri, "limit", PageSize.ToString(CultureInfo.InvariantCulture));
+        return afterId is null ? uri : RequestUriQuery.SetValue(uri, "after_id", afterId);
     }
 
     private static async Task<JsonDocument> ParseAsync(

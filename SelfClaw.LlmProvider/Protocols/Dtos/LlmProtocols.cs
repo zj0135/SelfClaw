@@ -18,10 +18,4 @@ public static class LlmProtocols
         OpenAiEmbeddings
     ];
 
-    public static bool IsChat(string protocol) =>
-        protocol is OpenAiChat or OpenAiResponses or AnthropicMessages;
-
-    public static bool IsImage(string protocol) => protocol is OpenAiImages;
-
-    public static bool IsEmbedding(string protocol) => protocol is OpenAiEmbeddings;
 }

@@ -69,6 +69,7 @@ public sealed class LlmVendorCatalog
     public LlmVendorCatalog Add(LlmVendorDescriptor vendor)
     {
         ArgumentNullException.ThrowIfNull(vendor);
+        LlmVendorValidation.Validate(vendor);
         var copy = new Dictionary<string, LlmVendorDescriptor>(_vendors, StringComparer.OrdinalIgnoreCase)
         {
             [vendor.VendorId] = vendor

@@ -103,7 +103,7 @@ internal static class LlmVendorJson
         {
             sources = sourceArray.EnumerateArray()
                 .Where(item => item.ValueKind == JsonValueKind.String)
-                .Select(item => item.GetString()!)
+                .Select(item => item.GetString() ?? string.Empty)
                 .Where(item => item.Length > 0)
                 .ToList();
         }
@@ -124,10 +124,13 @@ internal static class LlmVendorJson
             ? valueElement.Clone()
             : null;
 
-        var gate = element.TryGetProperty("gateLegacySources", out var gateElement) &&
-                   gateElement.ValueKind == JsonValueKind.True;
+        if (element.TryGetProperty("gateLegacySources", out _))
+        {
+            throw new LlmVendorCatalogException(
+                "gateLegacySources is a host configuration policy. Resolve legacy options before calling LlmProvider.");
+        }
 
-        return new LlmVendorParameter(path, type, sources, map, value, gate);
+        return new LlmVendorParameter(path, type, sources, map, value);
     }
 
     private static List<LlmQuirkRef>? ParseQuirks(JsonElement parent, string propertyName)

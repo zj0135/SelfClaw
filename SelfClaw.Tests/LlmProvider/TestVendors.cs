@@ -23,7 +23,7 @@ using System.Text.Json;
 namespace SelfClaw.Tests.LlmProvider;
 
 /// <summary>
-/// 合成厂商：只用来验证机制（来源链、门控、映射、quirk 链），不冒充任何真实厂商。
+/// 合成厂商验证来源链、映射和 quirk，不依赖任何真实厂商数据。
 /// 库本身不带厂商数据，所以这里的描述符是测试自己的夹具。
 /// </summary>
 internal static class TestVendors
@@ -49,12 +49,12 @@ internal static class TestVendors
                     ThinkingTypePath,
                     LlmVendorValueType.String,
                     ["option:thinking.type"],
-                    GateLegacySources: true),
+                    Value: null),
                 new LlmVendorParameter(
                     ReasoningEffortPath,
                     LlmVendorValueType.String,
                     ["reasoning.effort", "option:reasoning_effort"],
-                    GateLegacySources: true),
+                    Value: null),
                 new LlmVendorParameter(
                     ParallelToolCallsPath,
                     LlmVendorValueType.Boolean,
@@ -88,12 +88,12 @@ internal static class TestVendors
                         ["false"] = "disabled",
                         ["*"] = "enabled"
                     },
-                    GateLegacySources: true),
+                    Value: null),
                 new LlmVendorParameter(
                     ReasoningEffortPath,
                     LlmVendorValueType.String,
                     ["reasoning.effort", "option:reasoning_effort"],
-                    GateLegacySources: true),
+                    Value: null),
                 new LlmVendorParameter(
                     ParallelToolCallsPath,
                     LlmVendorValueType.Boolean,
@@ -122,7 +122,6 @@ internal static class TestVendors
         new LlmCredential(LlmCredentialKind.Bearer, "test-key"));
 
     internal static LlmModel CreateModel(
-        bool hasTypedConfiguration,
         string? effort = null,
         Dictionary<string, object>? options = null,
         string protocol = LlmProtocols.OpenAiChat,
@@ -142,14 +141,13 @@ internal static class TestVendors
             protocol,
             Options: bag,
             ReasoningEffort: effort,
-            Limits: limits,
-            HasTypedConfiguration: hasTypedConfiguration);
+            Limits: limits);
     }
 
     internal static IReadOnlyDictionary<string, JsonElement> Resolve(string vendorId, LlmModel model)
     {
         var vendor = CreateCatalog().GetRequired(vendorId);
         return new LlmOptionResolver(CreateConnection(vendorId), model)
-            .Resolve(vendor.ProtocolOrNull(model.Protocol)?.Parameters);
+            .Resolve(vendor.Protocols[model.Protocol].Parameters);
     }
 }

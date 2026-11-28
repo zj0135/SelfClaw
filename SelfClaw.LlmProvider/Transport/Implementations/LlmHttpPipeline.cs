@@ -15,6 +15,8 @@ internal sealed class LlmHttpPipeline
 {
     private readonly ILlmTransport _transport;
     private readonly LlmQuirkRegistry _quirks;
+    private static readonly IReadOnlyDictionary<string, string> EmptyParameters =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
     internal LlmHttpPipeline(ILlmTransport transport, LlmQuirkRegistry quirks)
     {
@@ -25,23 +27,38 @@ internal sealed class LlmHttpPipeline
     internal HttpClient CreateClient(LlmConnection connection, LlmVendorDescriptor vendor, string? protocol)
     {
         var handler = BuildHandler(connection, vendor, protocol);
-        return new HttpClient(handler, disposeHandler: false)
+        var client = new HttpClient(handler, disposeHandler: true);
+        try
         {
-            BaseAddress = connection.Endpoint,
-            Timeout = connection.Timeout ?? Timeout.InfiniteTimeSpan
-        };
+            client.BaseAddress = connection.Endpoint;
+            client.Timeout = connection.Timeout ?? Timeout.InfiniteTimeSpan;
+            return client;
+        }
+        catch
+        {
+            FailedResourceCleanup.Dispose(client);
+            throw;
+        }
     }
 
     private HttpMessageHandler BuildHandler(LlmConnection connection, LlmVendorDescriptor vendor, string? protocol)
     {
-        var handler = _transport.GetHandler();
-        foreach (var quirkRef in Collect(vendor, protocol))
+        HttpMessageHandler handler = new SharedTransportHandler(_transport.GetHandler());
+        try
         {
-            var quirk = _quirks.GetRequired(quirkRef.Id);
-            handler = quirk.Wrap(handler, new LlmQuirkContext(connection, quirkRef.Parameters ?? EmptyParameters));
-        }
+            foreach (var quirkRef in Collect(vendor, protocol))
+            {
+                var quirk = _quirks.GetRequired(quirkRef.Id);
+                handler = quirk.Wrap(handler, new LlmQuirkContext(connection, quirkRef.Parameters ?? EmptyParameters));
+            }
 
-        return handler;
+            return new LlmCredentialHandler(handler, connection.Credential);
+        }
+        catch
+        {
+            FailedResourceCleanup.Dispose(handler);
+            throw;
+        }
     }
 
     // 厂商级在前（更靠近 transport），协议级在后：越靠后的越先看到真实网络流。
@@ -56,7 +73,7 @@ internal sealed class LlmHttpPipeline
         }
 
         if (protocol is not null &&
-            vendor.ProtocolOrNull(protocol) is { Quirks: { Count: > 0 } protocolQuirks })
+            vendor.Protocols.GetValueOrDefault(protocol) is { Quirks: { Count: > 0 } protocolQuirks })
         {
             foreach (var quirk in protocolQuirks)
             {
@@ -65,6 +82,4 @@ internal sealed class LlmHttpPipeline
         }
     }
 
-    private static readonly IReadOnlyDictionary<string, string> EmptyParameters =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 }

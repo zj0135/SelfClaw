@@ -20,7 +20,7 @@ namespace SelfClaw.LlmProvider.Client.Implementations;
 
 /// <summary>
 /// <see cref="ILlmClientFactory"/> 的默认实现。它只做装配：查厂商描述符、查协议引擎、按参数表求值、
-/// 建一层薄 HttpClient。没有任何 I/O、缓存、路径或密钥存储。
+/// 建立每次调用的 HTTP 管道；配置来源和密钥存储由调用方负责。
 /// </summary>
 public sealed class LlmClientFactory : ILlmClientFactory
 {
@@ -33,7 +33,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
     /// </param>
     /// <param name="transport">出站口；null 表示跟随系统代理。</param>
     /// <param name="protocols">协议注册表；null 表示五个内置协议。</param>
-    /// <param name="quirks">quirk 注册表；null 表示四个内置 quirk。</param>
+    /// <param name="quirks">quirk 注册表；null 表示三个内置 quirk。</param>
     public LlmClientFactory(
         LlmVendorCatalog vendors,
         ILlmTransport? transport = null,
@@ -53,13 +53,14 @@ public sealed class LlmClientFactory : ILlmClientFactory
         LlmModel model,
         LlmRequestOptions? options = null)
     {
-        var requestOptions = options ?? LlmRequestOptions.Empty;
+        var requestOptions = options ?? new LlmRequestOptions();
         var context = CreateContext(connection, model, requestOptions);
         var engine = _protocols.GetRequired(model.Protocol);
         var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
+        IChatClient? client = null;
         try
         {
-            var client = engine.CreateChatClient(context, httpClient);
+            client = engine.CreateChatClient(context, httpClient);
             if (requestOptions.StreamIdleTimeout is { } idleTimeout)
             {
                 client = new IdleGuardingChatClient(client, idleTimeout);
@@ -70,7 +71,8 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
         catch
         {
-            httpClient.Dispose();
+            FailedResourceCleanup.Dispose(client);
+            FailedResourceCleanup.Dispose(httpClient);
             throw;
         }
     }
@@ -80,7 +82,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
         LlmModel model,
         LlmRequestOptions? options = null)
     {
-        var requestOptions = options ?? LlmRequestOptions.Empty;
+        var requestOptions = options ?? new LlmRequestOptions();
         var context = CreateContext(connection, model, requestOptions);
         return _protocols.GetRequired(model.Protocol)
             .CreateChatOptions(context, requestOptions.Tools ?? []);
@@ -90,7 +92,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(model);
-        var context = CreateContext(connection, model, LlmRequestOptions.Empty);
+        var context = CreateContext(connection, model, new LlmRequestOptions());
         var engine = _protocols.GetRequired(model.Protocol);
         var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
         try
@@ -99,7 +101,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
         catch
         {
-            httpClient.Dispose();
+            FailedResourceCleanup.Dispose(httpClient);
             throw;
         }
     }
@@ -111,7 +113,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
     {
         ArgumentNullException.ThrowIfNull(connection);
         ArgumentNullException.ThrowIfNull(model);
-        var context = CreateContext(connection, model, LlmRequestOptions.Empty);
+        var context = CreateContext(connection, model, new LlmRequestOptions());
         var engine = _protocols.GetRequired(model.Protocol);
         var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
         try
@@ -121,7 +123,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
         catch
         {
-            httpClient.Dispose();
+            FailedResourceCleanup.Dispose(httpClient);
             throw;
         }
     }
@@ -130,7 +132,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
         LlmConnection connection,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(connection);
+        LlmInputValidation.ValidateConnection(connection);
         var vendor = _vendors.GetRequired(connection.VendorId);
         if (vendor.ModelListing is not { } listing)
         {
@@ -149,7 +151,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
     {
         using var httpClient = _pipeline.CreateClient(connection, vendor, null);
         return await LlmModelListReader
-            .ReadAsync(httpClient, connection, vendor, listing, cancellationToken)
+            .ReadAsync(httpClient, connection, listing, cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -158,10 +160,10 @@ public sealed class LlmClientFactory : ILlmClientFactory
         LlmModel model,
         LlmRequestOptions options)
     {
-        ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(model);
+        LlmInputValidation.ValidateConnection(connection);
+        LlmInputValidation.ValidateModel(model);
         var vendor = _vendors.GetRequired(connection.VendorId);
-        if (!vendor.Supports(model.Protocol))
+        if (!vendor.Protocols.TryGetValue(model.Protocol, out var protocol))
         {
             throw new LlmProviderException(
                 $"Vendor '{vendor.VendorId}' does not declare protocol '{model.Protocol}'. " +
@@ -171,7 +173,7 @@ public sealed class LlmClientFactory : ILlmClientFactory
         var logger = options.LoggerFactory?.CreateLogger($"SelfClaw.LlmProvider.{model.Protocol}")
             ?? NullLogger.Instance;
         var parameters = new LlmOptionResolver(connection, model, logger)
-            .Resolve(vendor.ProtocolOrNull(model.Protocol)?.Parameters);
+            .Resolve(protocol.Parameters);
         return new LlmProtocolContext(connection, model, vendor, options, parameters);
     }
 }

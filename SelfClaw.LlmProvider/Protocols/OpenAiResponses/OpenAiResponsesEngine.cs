@@ -1,15 +1,11 @@
 using Microsoft.Extensions.AI;
 using OpenAI.Responses;
 using SelfClaw.LlmProvider.Chat.Implementations;
-using SelfClaw.LlmProvider.Parameters.Implementations;
+using SelfClaw.LlmProvider.Protocols.Implementations;
 using SelfClaw.LlmProvider.Protocols.Abstractions;
 using SelfClaw.LlmProvider.Protocols.Dtos;
 using System.ClientModel;
 using System.ClientModel.Primitives;
-using OpenAIResponseReasoningEffortLevel = OpenAI.Responses.ResponseReasoningEffortLevel;
-using OpenAIResponseReasoningOptions = OpenAI.Responses.ResponseReasoningOptions;
-using OpenAIResponseReasoningSummaryVerbosity = OpenAI.Responses.ResponseReasoningSummaryVerbosity;
-using OpenAIResponseTruncationMode = OpenAI.Responses.ResponseTruncationMode;
 using OpenAIResponsesClient = OpenAI.Responses.ResponsesClient;
 using OpenAICreateResponseOptions = OpenAI.Responses.CreateResponseOptions;
 
@@ -23,12 +19,6 @@ namespace SelfClaw.LlmProvider.Protocols.OpenAiResponses;
 /// </summary>
 internal sealed class OpenAiResponsesEngine : ILlmProtocolEngine
 {
-    private const string EffortPath = "$.reasoning.effort";
-    private const string SummaryPath = "$.reasoning.summary";
-    private const string StorePath = "$.store";
-    private const string TruncationPath = "$.truncation";
-    private const string ParallelToolCallsPath = "$.parallel_tool_calls";
-
     public string Protocol => LlmProtocols.OpenAiResponses;
 
     public IChatClient CreateChatClient(LlmProtocolContext context, HttpClient httpClient)
@@ -52,49 +42,11 @@ internal sealed class OpenAiResponsesEngine : ILlmProtocolEngine
     private static OpenAICreateResponseOptions BuildRawOptions(LlmProtocolContext context)
     {
         var raw = new OpenAICreateResponseOptions();
-        var parameters = context.Parameters;
-
-        OpenAIResponseReasoningOptions? reasoning = null;
-        if (LlmParameterReader.TryGetString(parameters, EffortPath, out var effort))
-        {
-            reasoning = new OpenAIResponseReasoningOptions
-            {
-                ReasoningEffortLevel = new OpenAIResponseReasoningEffortLevel(effort)
-            };
-        }
-
-        if (LlmParameterReader.TryGetString(parameters, SummaryPath, out var summary))
-        {
-            reasoning ??= new OpenAIResponseReasoningOptions();
-            reasoning.ReasoningSummaryVerbosity = new OpenAIResponseReasoningSummaryVerbosity(summary);
-        }
-
-        if (reasoning is not null)
-        {
-            raw.ReasoningOptions = reasoning;
-        }
-
-        if (LlmParameterReader.TryGetBool(parameters, StorePath, out var store))
-        {
-            raw.StoredOutputEnabled = store;
-        }
-
-        // 这个格式里 raw 值优先于 ChatOptions.MaxOutputTokens，所以目录兜底也必须在这里落地。
-        if (LlmChatOptions.ResolveMaxOutputTokens(
-                context.Model,
-                LlmChatOptions.ReadConfiguredMaxOutputTokens(context.Model)) is { } maxOutputTokens)
+        OpenAiRequestPatch.Apply(ref raw.Patch, context.Parameters);
+        // 此协议的 raw 选项优先于 ChatOptions，因此调用方解析好的输出预算也写入 raw。
+        if (context.Model.Limits.MaxOutputTokens is { } maxOutputTokens)
         {
             raw.MaxOutputTokenCount = maxOutputTokens;
-        }
-
-        if (LlmParameterReader.TryGetString(parameters, TruncationPath, out var truncation))
-        {
-            raw.TruncationMode = new OpenAIResponseTruncationMode(truncation);
-        }
-
-        if (LlmParameterReader.TryGetBool(parameters, ParallelToolCallsPath, out var parallelToolCalls))
-        {
-            raw.ParallelToolCallsEnabled = parallelToolCalls;
         }
 
         return raw;

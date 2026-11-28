@@ -10,7 +10,4 @@ namespace SelfClaw.LlmProvider.Client.Dtos;
 public sealed record LlmRequestOptions(
     IReadOnlyList<AITool>? Tools = null,
     ILoggerFactory? LoggerFactory = null,
-    TimeSpan? StreamIdleTimeout = null)
-{
-    public static LlmRequestOptions Empty { get; } = new();
-}
+    TimeSpan? StreamIdleTimeout = null);

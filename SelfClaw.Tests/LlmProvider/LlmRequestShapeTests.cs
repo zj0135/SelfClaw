@@ -39,7 +39,7 @@ public sealed class LlmRequestShapeTests
     {
         var body = await SendAsync(
             TestVendors.Gateway,
-            TestVendors.CreateModel(hasTypedConfiguration: false));
+            TestVendors.CreateModel());
 
         body.Should().Contain("\"thinking\"");
         body.Should().Contain("\"disabled\"");
@@ -50,7 +50,7 @@ public sealed class LlmRequestShapeTests
     {
         var body = await SendAsync(
             TestVendors.Strict,
-            TestVendors.CreateModel(hasTypedConfiguration: false));
+            TestVendors.CreateModel());
 
         body.Should().NotContain("\"thinking\"");
     }
@@ -60,7 +60,7 @@ public sealed class LlmRequestShapeTests
     {
         var body = await SendAsync(
             TestVendors.Strict,
-            TestVendors.CreateModel(hasTypedConfiguration: true, effort: "high"));
+            TestVendors.CreateModel(effort: "high"));
 
         body.Should().Contain("\"reasoning_effort\"");
         body.Should().Contain("\"high\"");
@@ -73,7 +73,6 @@ public sealed class LlmRequestShapeTests
         var body = await SendAsync(
             TestVendors.Strict,
             TestVendors.CreateModel(
-                hasTypedConfiguration: false,
                 options: new() { ["store"] = true }));
 
         body.Should().Contain("\"store\":true");
@@ -104,7 +103,7 @@ public sealed class LlmRequestShapeTests
 
         using var lease = factory.CreateChatClient(
             connection,
-            TestVendors.CreateModel(hasTypedConfiguration: false));
+            TestVendors.CreateModel());
         await lease.Client.GetResponseAsync([new ChatMessage(ChatRole.User, "hi")], lease.Options);
 
         handler.RequestHeaders.Should().ContainKey(TestVendorQuirk.HeaderName)
@@ -123,7 +122,7 @@ public sealed class LlmRequestShapeTests
 
         var act = () => factory.CreateChatClient(
             TestVendors.CreateConnection(TestVendors.Gateway),
-            TestVendors.CreateModel(hasTypedConfiguration: false));
+            TestVendors.CreateModel());
 
         act.Should().Throw<LlmProviderException>().WithMessage($"*{TestVendorQuirk.QuirkId}*");
         handler.RequestBody.Should().BeNull();
@@ -137,7 +136,7 @@ public sealed class LlmRequestShapeTests
 
         var act = () => factory.CreateChatClient(
             TestVendors.CreateConnection("unknown-vendor"),
-            TestVendors.CreateModel(hasTypedConfiguration: false));
+            TestVendors.CreateModel());
 
         act.Should().Throw<LlmVendorCatalogException>();
         handler.RequestBody.Should().BeNull();

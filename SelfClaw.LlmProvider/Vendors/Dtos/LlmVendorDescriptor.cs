@@ -28,17 +28,4 @@ public sealed record LlmVendorDescriptor(
     LlmVendorModelListing? ModelListing = null,
     IReadOnlyList<LlmQuirkRef>? Quirks = null,
     string? Subtitle = null,
-    string? AccentColor = null)
-{
-    public string VendorId { get; } = string.IsNullOrWhiteSpace(VendorId)
-        ? throw new ArgumentException("A vendor id is required.", nameof(VendorId))
-        : VendorId;
-
-    public IReadOnlyDictionary<string, LlmVendorProtocol> Protocols { get; } = Protocols
-        ?? throw new ArgumentNullException(nameof(Protocols));
-
-    public bool Supports(string protocol) => Protocols.ContainsKey(protocol);
-
-    public LlmVendorProtocol? ProtocolOrNull(string protocol) =>
-        Protocols.TryGetValue(protocol, out var entry) ? entry : null;
-}
+    string? AccentColor = null);

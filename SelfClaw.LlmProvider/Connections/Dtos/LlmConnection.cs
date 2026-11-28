@@ -16,16 +16,4 @@ public sealed record LlmConnection(
     Uri Endpoint,
     LlmCredential Credential,
     IReadOnlyDictionary<string, JsonElement>? Options = null,
-    TimeSpan? Timeout = null)
-{
-    public string VendorId { get; } = string.IsNullOrWhiteSpace(VendorId)
-        ? throw new ArgumentException("A vendor id is required.", nameof(VendorId))
-        : VendorId;
-
-    public Uri Endpoint { get; } = Endpoint is { IsAbsoluteUri: true }
-        ? Endpoint
-        : throw new ArgumentException("A provider endpoint must be an absolute URI.", nameof(Endpoint));
-
-    public LlmCredential Credential { get; } = Credential
-        ?? throw new ArgumentNullException(nameof(Credential));
-}
+    TimeSpan? Timeout = null);

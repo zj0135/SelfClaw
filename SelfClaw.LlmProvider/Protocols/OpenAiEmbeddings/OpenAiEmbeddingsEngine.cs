@@ -2,6 +2,7 @@ using Microsoft.Extensions.AI;
 using OpenAI.Embeddings;
 using SelfClaw.LlmProvider.Protocols.Abstractions;
 using SelfClaw.LlmProvider.Protocols.Dtos;
+using SelfClaw.LlmProvider.Protocols.Implementations;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using OpenAIClientOptions = OpenAI.OpenAIClientOptions;
@@ -18,6 +19,7 @@ internal sealed class OpenAiEmbeddingsEngine : ILlmProtocolEngine
         HttpClient httpClient,
         int? dimensions)
     {
+        LlmProtocolParameters.RequireEmpty(context);
         var client = new EmbeddingClient(
             context.Model.ModelId,
             new ApiKeyCredential(context.Connection.Credential.Value),

@@ -2,6 +2,7 @@ using Microsoft.Extensions.AI;
 using OpenAI.Images;
 using SelfClaw.LlmProvider.Protocols.Abstractions;
 using SelfClaw.LlmProvider.Protocols.Dtos;
+using SelfClaw.LlmProvider.Protocols.Implementations;
 using System.ClientModel;
 using System.ClientModel.Primitives;
 using OpenAIClientOptions = OpenAI.OpenAIClientOptions;
@@ -15,6 +16,7 @@ internal sealed class OpenAiImagesEngine : ILlmProtocolEngine
 
     public IImageGenerator CreateImageGenerator(LlmProtocolContext context, HttpClient httpClient)
     {
+        LlmProtocolParameters.RequireEmpty(context);
         var client = new ImageClient(
             context.Model.ModelId,
             new ApiKeyCredential(context.Connection.Credential.Value),

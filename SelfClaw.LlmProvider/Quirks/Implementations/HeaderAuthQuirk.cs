@@ -1,5 +1,7 @@
 
 using SelfClaw.LlmProvider.Errors;
+using SelfClaw.LlmProvider.Connections.Dtos;
+using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Quirks.Abstractions;
 using SelfClaw.LlmProvider.Quirks.Dtos;
 
@@ -22,31 +24,7 @@ internal sealed class HeaderAuthQuirk : ILlmRequestQuirk
             ?? context.Connection.Credential.Name
             ?? throw new LlmProviderException(
                 $"The '{QuirkId}' quirk needs a header name, either as its 'header' parameter or on the credential.");
-        return new HeaderAuthHandler(inner, name, context.Connection.Credential.Value);
-    }
-
-    private sealed class HeaderAuthHandler : DelegatingHandler
-    {
-        private readonly string _name;
-        private readonly string _value;
-
-        internal HeaderAuthHandler(HttpMessageHandler innerHandler, string name, string value)
-        {
-            InnerHandler = innerHandler;
-            _name = name;
-            _value = value;
-        }
-
-        protected override Task<HttpResponseMessage> SendAsync(
-            HttpRequestMessage request,
-            CancellationToken cancellationToken)
-        {
-            if (!request.Headers.Contains(_name))
-            {
-                request.Headers.TryAddWithoutValidation(_name, _value);
-            }
-
-            return base.SendAsync(request, cancellationToken);
-        }
+        return new LlmCredentialHandler(inner,
+            new LlmCredential(LlmCredentialKind.Header, context.Connection.Credential.Value, name));
     }
 }

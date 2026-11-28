@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 
-using SelfClaw.LlmProvider.Chat.Implementations;
 using SelfClaw.LlmProvider.Connections.Dtos;
 using SelfClaw.LlmProvider.Parameters.Dtos;
 using SelfClaw.LlmProvider.Profiles.Dtos;
@@ -27,14 +26,12 @@ internal sealed class LlmOptionResolver
     private readonly LlmConnection _connection;
     private readonly LlmModel _model;
     private readonly ILogger _logger;
-    private readonly ModelOptionReader _options;
 
     internal LlmOptionResolver(LlmConnection connection, LlmModel model, ILogger? logger = null)
     {
         _connection = connection;
         _model = model;
         _logger = logger ?? NullLogger.Instance;
-        _options = new ModelOptionReader(_logger, model.Options, model.ModelId);
     }
 
     internal IReadOnlyDictionary<string, JsonElement> Resolve(IReadOnlyList<LlmVendorParameter>? parameters)
@@ -45,30 +42,15 @@ internal sealed class LlmOptionResolver
             return resolved;
         }
 
-        var recognized = new HashSet<string>(StringComparer.Ordinal);
         foreach (var parameter in parameters)
         {
-            CollectOptionKeys(parameter, recognized);
             if (TryResolveParameter(parameter, out var value))
             {
                 resolved[parameter.Path] = value;
             }
         }
 
-        recognized.Add(LlmChatOptions.MaxOutputTokensKey);
-        _options.LogUnknown(recognized);
         return resolved;
-    }
-
-    private static void CollectOptionKeys(LlmVendorParameter parameter, HashSet<string> recognized)
-    {
-        foreach (var source in parameter.Sources ?? [])
-        {
-            if (source.StartsWith(OptionPrefix, StringComparison.Ordinal))
-            {
-                recognized.Add(source[OptionPrefix.Length..]);
-            }
-        }
     }
 
     private bool TryResolveParameter(LlmVendorParameter parameter, out JsonElement value)
@@ -82,11 +64,6 @@ internal sealed class LlmOptionResolver
 
         foreach (var source in parameter.Sources ?? [])
         {
-            if (IsLegacySource(source) && parameter.GateLegacySources && _model.HasTypedConfiguration)
-            {
-                continue;
-            }
-
             if (!TryReadSource(source, out var raw))
             {
                 continue;
@@ -98,10 +75,6 @@ internal sealed class LlmOptionResolver
 
         return false;
     }
-
-    // 手写线参数与按配置派生的开关属于"旧来源"：界面上设过类型化配置后，它们不许再参与。
-    private static bool IsLegacySource(string source) =>
-        source.StartsWith(OptionPrefix, StringComparison.Ordinal) || source == EnableReasoningSource;
 
     private bool TryReadSource(string source, out JsonElement value)
     {

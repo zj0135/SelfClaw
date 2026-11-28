@@ -6,6 +6,7 @@ using SelfClaw.LlmProvider.Chat.Implementations;
 using SelfClaw.LlmProvider.Protocols.Abstractions;
 using SelfClaw.LlmProvider.Profiles.Dtos;
 using SelfClaw.LlmProvider.Protocols.Dtos;
+using SelfClaw.LlmProvider.Protocols.Implementations;
 
 namespace SelfClaw.LlmProvider.Protocols.AnthropicMessages;
 
@@ -15,13 +16,13 @@ namespace SelfClaw.LlmProvider.Protocols.AnthropicMessages;
 /// </summary>
 internal sealed class AnthropicMessagesEngine : ILlmProtocolEngine
 {
-    private const string MaxTokensKey = "max_tokens";
     private const int DefaultMaxTokens = 4096;
 
     public string Protocol => LlmProtocols.AnthropicMessages;
 
     public IChatClient CreateChatClient(LlmProtocolContext context, HttpClient httpClient)
     {
+        LlmProtocolParameters.RequireEmpty(context);
         var options = new ClientOptions
         {
             ApiKey = context.Connection.Credential.Value,
@@ -30,24 +31,14 @@ internal sealed class AnthropicMessagesEngine : ILlmProtocolEngine
             HttpClient = httpClient
         };
 
-        return new AnthropicClient(options).AsIChatClient(context.Model.ModelId, ResolveMaxOutputTokens(context.Model));
+        return new AnthropicClient(options).AsIChatClient(context.Model.ModelId, context.Model.Limits.MaxOutputTokens);
     }
 
     public ChatOptions CreateChatOptions(LlmProtocolContext context, IReadOnlyList<AITool> tools)
     {
+        LlmProtocolParameters.RequireEmpty(context);
         var options = LlmChatOptions.Create(context, _ => CreateReasoningOptions(context.Model));
-        options.MaxOutputTokens = ResolveMaxOutputTokens(context.Model);
         return options;
-    }
-
-    /// <summary>
-    /// SDK 自带 4096 的默认上限，会把普通回答截断，所以这里总是给一个解析过的值。
-    /// </summary>
-    private static int? ResolveMaxOutputTokens(LlmModel model)
-    {
-        var configured = LlmChatOptions.ReadConfiguredMaxOutputTokens(model, MaxTokensKey)
-            ?? LlmChatOptions.ReadConfiguredMaxOutputTokens(model);
-        return LlmChatOptions.ResolveMaxOutputTokens(model, configured);
     }
 
     private static MessageCreateParams? CreateReasoningOptions(LlmModel model)
@@ -61,7 +52,7 @@ internal sealed class AnthropicMessagesEngine : ILlmProtocolEngine
         {
             Model = model.ModelId,
             Messages = [],
-            MaxTokens = ResolveMaxOutputTokens(model) ?? DefaultMaxTokens,
+            MaxTokens = model.Limits.MaxOutputTokens ?? DefaultMaxTokens,
             Thinking = effort == "none" ? new ThinkingConfigDisabled() : new ThinkingConfigAdaptive(),
             OutputConfig = effort == "none"
                 ? null

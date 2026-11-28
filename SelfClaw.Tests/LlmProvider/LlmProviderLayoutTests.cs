@@ -163,9 +163,16 @@ public sealed class LlmProviderLayoutTests
 
             if (bucket == "Dtos")
             {
-                files.Should().NotContain(
-                    file => File.ReadAllText(file).Contains(": DelegatingChatClient", StringComparison.Ordinal),
-                    "Dtos holds data, not behaviour");
+                var dataTypes = typeof(LlmClientFactory).Assembly.GetTypes()
+                    .Where(type => type.Namespace?.EndsWith(".Dtos", StringComparison.Ordinal) == true &&
+                                   !type.IsEnum && !(type.IsAbstract && type.IsSealed));
+                var methods = dataTypes.SelectMany(type => type.GetMethods(
+                        System.Reflection.BindingFlags.DeclaredOnly | System.Reflection.BindingFlags.Public |
+                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance |
+                        System.Reflection.BindingFlags.Static))
+                    .Where(method => !method.IsSpecialName &&
+                                     !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false));
+                methods.Should().BeEmpty("DTO methods belong in services, apart from compiler-generated record members");
             }
         }
     }

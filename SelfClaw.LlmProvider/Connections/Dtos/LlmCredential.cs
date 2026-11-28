@@ -6,9 +6,4 @@ namespace SelfClaw.LlmProvider.Connections.Dtos;
 /// <param name="Kind">放置方式。</param>
 /// <param name="Value">明文凭据。</param>
 /// <param name="Name">Header/Query 的参数名；Bearer 时忽略。</param>
-public sealed record LlmCredential(LlmCredentialKind Kind, string Value, string? Name = null)
-{
-    public string Value { get; } = string.IsNullOrWhiteSpace(Value)
-        ? throw new ArgumentException("A credential value is required.", nameof(Value))
-        : Value;
-}
+public sealed record LlmCredential(LlmCredentialKind Kind, string Value, string? Name = null);

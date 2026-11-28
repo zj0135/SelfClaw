@@ -1,23 +1,22 @@
 using System.Text;
 using System.Text.Json;
-using OpenAI.Chat;
+using System.ClientModel.Primitives;
 
 #pragma warning disable SCME0001
 
-namespace SelfClaw.LlmProvider.Protocols.OpenAiChat;
+namespace SelfClaw.LlmProvider.Protocols.Implementations;
 
 /// <summary>
 /// 把参数表里的值写进 OpenAI SDK 的原始 JSON 请求体。这是厂商专有字段的通用落地方式：
 /// 参数表说"写到哪、什么值"，这里只负责写。
 /// </summary>
 /// <remarks>
-/// 必须对 <c>options.Patch</c> 直接调用 <c>Set</c>：该属性返回的是可写引用，
-/// 一旦把 <c>Patch</c> 取出来传给别的方法，改动就落在副本上，请求体里什么也不会出现。
+/// Patch 必须按 ref 传入；按值复制会丢掉对原始 SDK 请求对象的修改。
 /// </remarks>
-internal static class OpenAiChatRawPatch
+internal static class OpenAiRequestPatch
 {
     internal static void Apply(
-        ChatCompletionOptions options,
+        ref JsonPatch patch,
         IReadOnlyDictionary<string, JsonElement> parameters)
     {
         foreach (var pair in parameters)
@@ -26,19 +25,19 @@ internal static class OpenAiChatRawPatch
             switch (pair.Value.ValueKind)
             {
                 case JsonValueKind.String:
-                    options.Patch.Set(key, pair.Value.GetString() ?? string.Empty);
+                    patch.Set(key, pair.Value.GetString() ?? string.Empty);
                     break;
                 case JsonValueKind.True:
-                    options.Patch.Set(key, true);
+                    patch.Set(key, true);
                     break;
                 case JsonValueKind.False:
-                    options.Patch.Set(key, false);
+                    patch.Set(key, false);
                     break;
                 case JsonValueKind.Number when pair.Value.TryGetInt64(out var integer):
-                    options.Patch.Set(key, integer);
+                    patch.Set(key, integer);
                     break;
                 case JsonValueKind.Number when pair.Value.TryGetDouble(out var real):
-                    options.Patch.Set(key, real);
+                    patch.Set(key, real);
                     break;
             }
         }
