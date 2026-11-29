@@ -6,14 +6,6 @@
 
 ## 快速开始
 
-仓库内的离线样例使用真实 OpenAI SDK 与内存 HTTP 响应，不发网络请求、不需要密钥：
-
-```powershell
-dotnet run --project samples/LlmProviderProbe/LlmProviderProbe.csproj
-```
-
-预期输出：`Standalone streaming works.`。样例也支持通过 `LlmProviderPackageVersion` 属性切换到 PackageReference，用于仓库外验证打包产物。
-
 下面是实际端点的完整接入代码。厂商目录由调用方提供，示例直接声明所需协议，不依赖隐含的 Vendors 文件夹：
 
 ```csharp

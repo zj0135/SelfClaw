@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="SelfClaw.AgentContracts/SelfClaw.AgentContracts.csproj" />
+  <Project Path="SelfClaw.AgentCore/SelfClaw.AgentCore.csproj" />
   <Project Path="SelfClaw.Core/SelfClaw.Core.csproj" />
   <Project Path="SelfClaw.Desktop/SelfClaw.Desktop.csproj" />
   <Project Path="SelfClaw.Infrastructure/SelfClaw.Infrastructure.csproj" />

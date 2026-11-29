@@ -62,6 +62,6 @@ OpenAI Chat 和 Responses 均通过 ref JsonPatch 写入解析后的字段；自
 - 客户端、quirk、共享 transport 的成功/失败/重复释放语义。
 - Chat/Responses 自定义字段及不支持参数表的创建期失败。
 - 调用方取消与闲置超时，结构化工具和图片的 SDK 行为。
-- [离线样例](../samples/LlmProviderProbe/Program.cs)支持项目引用和指定版本的 NuGet 包引用；仓库外复制样例并仅使用打包产物验证独立消费。
+- 使用临时工程分别通过项目引用和仓库外 NuGet 包引用验证独立消费；验证完成后删除工程与打包产物，不保留样例项目。
 
 本地模拟测试不宣称真实 provider、多操作系统或旧版 .NET 已通过。相应支持必须单独测试并记录。
