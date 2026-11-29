@@ -15,7 +15,6 @@ using SelfClaw.LlmProvider.Quirks.Abstractions;
 using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
 using SelfClaw.LlmProvider.Errors;
 using FluentAssertions;
 

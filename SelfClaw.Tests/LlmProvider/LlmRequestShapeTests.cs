@@ -17,7 +17,6 @@ using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Abstractions;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
 using FluentAssertions;
 using Microsoft.Extensions.AI;
 
@@ -116,7 +115,7 @@ public sealed class LlmRequestShapeTests
         var handler = new CapturingHandler();
         // 只注册库默认的那三个：网关声明的 test-vendor-marker 不在里面。
         var factory = new LlmClientFactory(
-            TestVendors.CreateCatalog(),
+            TestVendors.CreateRegistry(),
             LlmTransports.FromHandler(handler),
             quirks: LlmQuirkRegistry.CreateDefault());
 
@@ -138,7 +137,7 @@ public sealed class LlmRequestShapeTests
             TestVendors.CreateConnection("unknown-vendor"),
             TestVendors.CreateModel());
 
-        act.Should().Throw<LlmVendorCatalogException>();
+        act.Should().Throw<LlmProviderException>();
         handler.RequestBody.Should().BeNull();
     }
 

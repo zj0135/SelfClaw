@@ -1,73 +1,75 @@
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.LlmProvider.Chat.Implementations;
 using SelfClaw.LlmProvider.Client.Abstractions;
 using SelfClaw.LlmProvider.Client.Dtos;
 using SelfClaw.LlmProvider.Connections.Dtos;
 using SelfClaw.LlmProvider.Errors;
-using SelfClaw.LlmProvider.Parameters.Implementations;
 using SelfClaw.LlmProvider.Profiles.Dtos;
-using SelfClaw.LlmProvider.Profiles.Implementations;
+using SelfClaw.LlmProvider.Providers.Implementations;
+using SelfClaw.LlmProvider.Protocols.Abstractions;
 using SelfClaw.LlmProvider.Protocols.Dtos;
 using SelfClaw.LlmProvider.Protocols.Implementations;
 using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Abstractions;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
 
 namespace SelfClaw.LlmProvider.Client.Implementations;
 
-/// <summary>
-/// <see cref="ILlmClientFactory"/> 的默认实现。它只做装配：查厂商描述符、查协议引擎、按参数表求值、
-/// 建立每次调用的 HTTP 管道；配置来源和密钥存储由调用方负责。
-/// </summary>
+/// <summary>Assembles provider-specific clients while owning HTTP wrappers and preserving shared transports.</summary>
 public sealed class LlmClientFactory : ILlmClientFactory
 {
-    private readonly LlmVendorCatalog _vendors;
-    private readonly LlmProtocolRegistry _protocols;
-    private readonly LlmHttpPipeline _pipeline;
+    private readonly Dictionary<string, LlmProviderRuntime> _providers;
 
-    /// <param name="vendors">
-    /// 厂商目录。必填：库不带任何厂商数据，内置厂商与用户厂商都是调用方的产品配置。
-    /// </param>
-    /// <param name="transport">出站口；null 表示跟随系统代理。</param>
-    /// <param name="protocols">协议注册表；null 表示五个内置协议。</param>
-    /// <param name="quirks">quirk 注册表；null 表示三个内置 quirk。</param>
-    public LlmClientFactory(
-        LlmVendorCatalog vendors,
-        ILlmTransport? transport = null,
-        LlmProtocolRegistry? protocols = null,
-        LlmQuirkRegistry? quirks = null)
+    public LlmClientFactory(LlmProviderRegistry providers, ILlmTransport? transport = null,
+        LlmProtocolRegistry? protocols = null, LlmQuirkRegistry? quirks = null)
     {
-        ArgumentNullException.ThrowIfNull(vendors);
-        _vendors = vendors;
-        _protocols = protocols ?? LlmProtocolRegistry.CreateDefault();
-        _pipeline = new LlmHttpPipeline(transport ?? LlmTransports.Default, quirks ?? LlmQuirkRegistry.CreateDefault());
+        ArgumentNullException.ThrowIfNull(providers);
+        var sharedProtocols = protocols ?? LlmProtocolRegistry.CreateDefault();
+        var sharedQuirks = quirks ?? LlmQuirkRegistry.CreateDefault();
+        _providers = providers.Providers.Select(provider => new LlmProviderRuntime(
+                provider, transport ?? LlmTransports.Default, sharedProtocols, sharedQuirks))
+            .ToDictionary(provider => provider.Descriptor.VendorId, StringComparer.OrdinalIgnoreCase);
+        ProviderDescriptors = Array.AsReadOnly(_providers.Values.Select(provider => provider.Descriptor).ToArray());
     }
 
-    public LlmVendorCatalog Vendors => _vendors;
+    public IReadOnlyList<LlmVendorDescriptor> ProviderDescriptors { get; }
 
-    public LlmClientLease CreateChatClient(
-        LlmConnection connection,
-        LlmModel model,
-        LlmRequestOptions? options = null)
+    public static LlmClientFactory CreateDefault(ILlmTransport? transport = null) =>
+        new(LlmProviderRegistry.CreateDefault(), transport);
+
+    public LlmConnection CreateConnection(string providerId, string apiKey, Uri? endpoint = null)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
+        var vendor = GetRequiredProvider(providerId).Descriptor;
+        return CreateConnection(providerId, new LlmCredential(vendor.AuthKind, apiKey, vendor.AuthName), endpoint);
+    }
+
+    public LlmConnection CreateConnection(string providerId, LlmCredential credential, Uri? endpoint = null)
+    {
+        ArgumentNullException.ThrowIfNull(credential);
+        var vendor = GetRequiredProvider(providerId).Descriptor;
+        var connection = new LlmConnection(vendor.VendorId, endpoint ?? vendor.DefaultEndpoint, credential);
+        LlmInputValidation.ValidateConnection(connection);
+        return connection;
+    }
+
+    public LlmClientLease CreateChatClient(LlmConnection connection, string modelId, LlmRequestOptions? options = null) =>
+        CreateChatClient(connection, new LlmModel(modelId), options);
+
+    public LlmClientLease CreateChatClient(LlmConnection connection, LlmModel model, LlmRequestOptions? options = null)
     {
         var requestOptions = options ?? new LlmRequestOptions();
-        var context = CreateContext(connection, model, requestOptions);
-        var engine = _protocols.GetRequired(model.Protocol);
-        var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
+        var (provider, context, engine) = PrepareRequest(connection, model, requestOptions, LlmOperation.Chat);
+        var httpClient = provider.Pipeline.CreateClient(connection, context.Vendor, context.Model.Protocol);
         IChatClient? client = null;
         try
         {
             client = engine.CreateChatClient(context, httpClient);
             if (requestOptions.StreamIdleTimeout is { } idleTimeout)
-            {
                 client = new IdleGuardingChatClient(client, idleTimeout);
-            }
-
             var chatOptions = engine.CreateChatOptions(context, requestOptions.Tools ?? []);
-            return new LlmClientLease(client, chatOptions, httpClient);
+            return new LlmClientLease(client, chatOptions, httpClient, context.Model);
         }
         catch
         {
@@ -77,24 +79,17 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
     }
 
-    public ChatOptions CreateChatOptions(
-        LlmConnection connection,
-        LlmModel model,
-        LlmRequestOptions? options = null)
+    public ChatOptions CreateChatOptions(LlmConnection connection, LlmModel model, LlmRequestOptions? options = null)
     {
         var requestOptions = options ?? new LlmRequestOptions();
-        var context = CreateContext(connection, model, requestOptions);
-        return _protocols.GetRequired(model.Protocol)
-            .CreateChatOptions(context, requestOptions.Tools ?? []);
+        var (_, context, engine) = PrepareRequest(connection, model, requestOptions, LlmOperation.Chat);
+        return engine.CreateChatOptions(context, requestOptions.Tools ?? []);
     }
 
     public LlmImageGeneratorLease CreateImageGenerator(LlmConnection connection, LlmModel model)
     {
-        ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(model);
-        var context = CreateContext(connection, model, new LlmRequestOptions());
-        var engine = _protocols.GetRequired(model.Protocol);
-        var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
+        var (provider, context, engine) = PrepareRequest(connection, model, new LlmRequestOptions(), LlmOperation.Images);
+        var httpClient = provider.Pipeline.CreateClient(connection, context.Vendor, context.Model.Protocol);
         try
         {
             return new LlmImageGeneratorLease(engine.CreateImageGenerator(context, httpClient), httpClient);
@@ -106,16 +101,10 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
     }
 
-    public LlmEmbeddingGeneratorLease CreateEmbeddingGenerator(
-        LlmConnection connection,
-        LlmModel model,
-        int? dimensions = null)
+    public LlmEmbeddingGeneratorLease CreateEmbeddingGenerator(LlmConnection connection, LlmModel model, int? dimensions = null)
     {
-        ArgumentNullException.ThrowIfNull(connection);
-        ArgumentNullException.ThrowIfNull(model);
-        var context = CreateContext(connection, model, new LlmRequestOptions());
-        var engine = _protocols.GetRequired(model.Protocol);
-        var httpClient = _pipeline.CreateClient(connection, context.Vendor, model.Protocol);
+        var (provider, context, engine) = PrepareRequest(connection, model, new LlmRequestOptions(), LlmOperation.Embeddings);
+        var httpClient = provider.Pipeline.CreateClient(connection, context.Vendor, context.Model.Protocol);
         try
         {
             var generator = engine.CreateEmbeddingGenerator(context, httpClient, dimensions);
@@ -128,52 +117,28 @@ public sealed class LlmClientFactory : ILlmClientFactory
         }
     }
 
-    public Task<IReadOnlyList<LlmModelDescriptor>> ListModelsAsync(
-        LlmConnection connection,
-        CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<LlmModelDescriptor>> ListModelsAsync(LlmConnection connection, CancellationToken cancellationToken = default)
     {
         LlmInputValidation.ValidateConnection(connection);
-        var vendor = _vendors.GetRequired(connection.VendorId);
-        if (vendor.ModelListing is not { } listing)
-        {
-            throw new NotSupportedException(
-                $"Vendor '{vendor.VendorId}' does not declare a model listing protocol.");
-        }
-
-        return ListModelsCoreAsync(connection, vendor, listing, cancellationToken);
+        return GetRequiredProvider(connection.VendorId).ListModelsAsync(connection, cancellationToken);
     }
 
-    private async Task<IReadOnlyList<LlmModelDescriptor>> ListModelsCoreAsync(
-        LlmConnection connection,
-        LlmVendorDescriptor vendor,
-        LlmVendorModelListing listing,
-        CancellationToken cancellationToken)
-    {
-        using var httpClient = _pipeline.CreateClient(connection, vendor, null);
-        return await LlmModelListReader
-            .ReadAsync(httpClient, connection, listing, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
-    private LlmProtocolContext CreateContext(
-        LlmConnection connection,
-        LlmModel model,
-        LlmRequestOptions options)
+    private (LlmProviderRuntime Provider, LlmProtocolContext Context, ILlmProtocolEngine Engine) PrepareRequest(
+        LlmConnection connection, LlmModel model, LlmRequestOptions options, LlmOperation operation)
     {
         LlmInputValidation.ValidateConnection(connection);
-        LlmInputValidation.ValidateModel(model);
-        var vendor = _vendors.GetRequired(connection.VendorId);
-        if (!vendor.Protocols.TryGetValue(model.Protocol, out var protocol))
-        {
-            throw new LlmProviderException(
-                $"Vendor '{vendor.VendorId}' does not declare protocol '{model.Protocol}'. " +
-                $"Declared protocols: {string.Join(", ", vendor.Protocols.Keys.OrderBy(key => key, StringComparer.Ordinal))}.");
-        }
+        var provider = GetRequiredProvider(connection.VendorId);
+        var context = provider.CreateContext(connection, model, options, operation);
+        var protocol = context.Model.Protocol ?? throw new LlmProviderException("No protocol was resolved.");
+        return (provider, context, provider.Protocols.GetRequired(protocol));
+    }
 
-        var logger = options.LoggerFactory?.CreateLogger($"SelfClaw.LlmProvider.{model.Protocol}")
-            ?? NullLogger.Instance;
-        var parameters = new LlmOptionResolver(connection, model, logger)
-            .Resolve(protocol.Parameters);
-        return new LlmProtocolContext(connection, model, vendor, options, parameters);
+    private LlmProviderRuntime GetRequiredProvider(string providerId)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(providerId);
+        return _providers.TryGetValue(providerId, out var provider)
+            ? provider
+            : throw new LlmProviderException(
+                $"No provider is registered for '{providerId}'. Known providers: {string.Join(", ", _providers.Keys)}.");
     }
 }

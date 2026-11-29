@@ -9,7 +9,7 @@ using SelfClaw.LlmProvider.Quirks.Dtos;
 using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
+using SelfClaw.LlmProvider.Providers.Implementations;
 
 namespace SelfClaw.Tests.LlmProvider;
 
@@ -92,7 +92,7 @@ public sealed class LlmLifetimeTests
         };
         if (engine is not null)
             vendor = vendor with { Protocols = new Dictionary<string, LlmVendorProtocol> { [engine.Protocol] = new() } };
-        return new LlmClientFactory(new LlmVendorCatalog().Add(vendor), LlmTransports.FromHandler(handler),
+        return new LlmClientFactory(new LlmProviderRegistry([new ConfigurableTestProvider(vendor)]), LlmTransports.FromHandler(handler),
             protocols: engine is null ? null : LlmProtocolRegistry.CreateDefault().With(engine),
             quirks: LlmQuirkRegistry.CreateDefault().With(quirk));
     }

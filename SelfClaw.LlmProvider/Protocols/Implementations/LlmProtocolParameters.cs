@@ -6,7 +6,8 @@ internal static class LlmProtocolParameters
 {
     internal static void RequireEmpty(LlmProtocolContext context)
     {
-        if (context.Vendor.Protocols[context.Model.Protocol].Parameters is { Count: > 0 })
+        var protocol = context.Model.Protocol ?? throw new InvalidOperationException("No protocol was resolved.");
+        if (context.Vendor.Protocols[protocol].Parameters is { Count: > 0 })
         {
             throw new NotSupportedException(
                 $"Protocol '{context.Model.Protocol}' does not support a vendor parameter table. " +

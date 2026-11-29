@@ -7,7 +7,7 @@ using SelfClaw.LlmProvider.Profiles.Dtos;
 using SelfClaw.LlmProvider.Protocols.Dtos;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
+using SelfClaw.LlmProvider.Providers.Implementations;
 
 namespace SelfClaw.Tests.LlmProvider;
 
@@ -72,6 +72,6 @@ public sealed class LlmProtocolParameterTests
         {
             Protocols = new Dictionary<string, LlmVendorProtocol> { [protocol] = new(parameters) }
         };
-        return new LlmClientFactory(new LlmVendorCatalog().Add(vendor), LlmTransports.FromHandler(handler));
+        return new LlmClientFactory(new LlmProviderRegistry([new ConfigurableTestProvider(vendor)]), LlmTransports.FromHandler(handler));
     }
 }

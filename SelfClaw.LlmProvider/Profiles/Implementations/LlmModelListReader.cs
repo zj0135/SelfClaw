@@ -64,7 +64,7 @@ internal static class LlmModelListReader
             models.Add(new LlmModelDescriptor(
                 modelId,
                 ReadOptionalString(item, "name"),
-                ReadOptionalInt64(item, "context_length"),
+                ReadOptionalInt64(item, "context_length", "context_window"),
                 ReadOptionalInt64(item, "max_output_tokens") ?? ReadOptionalInt64(item, "max_completion_tokens"),
                 ReadPricePerMTok(pricing, "prompt"),
                 ReadPricePerMTok(pricing, "completion"),

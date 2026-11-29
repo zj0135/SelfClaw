@@ -29,7 +29,8 @@ internal static class LlmInputValidation
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentException.ThrowIfNullOrWhiteSpace(model.ModelId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(model.Protocol);
+        if (model.Protocol is not null)
+            ArgumentException.ThrowIfNullOrWhiteSpace(model.Protocol);
         if (model.Limits.MaxOutputTokens is <= 0 || model.Limits.ContextWindowTokens is <= 0)
             throw new ArgumentOutOfRangeException(nameof(model), "Declared token limits must be positive.");
     }

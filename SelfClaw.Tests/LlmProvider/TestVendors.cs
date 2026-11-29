@@ -16,7 +16,7 @@ using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Abstractions;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
+using SelfClaw.LlmProvider.Providers.Implementations;
 
 using System.Text.Json;
 
@@ -24,7 +24,7 @@ namespace SelfClaw.Tests.LlmProvider;
 
 /// <summary>
 /// 合成厂商验证来源链、映射和 quirk，不依赖任何真实厂商数据。
-/// 库本身不带厂商数据，所以这里的描述符是测试自己的夹具。
+/// 描述符是测试自己的夹具，独立于内置厂商的默认规则。
 /// </summary>
 internal static class TestVendors
 {
@@ -106,15 +106,15 @@ internal static class TestVendors
         },
         Quirks: [new LlmQuirkRef(TestVendorQuirk.QuirkId, TestVendorQuirk.Parameters)]);
 
-    internal static LlmVendorCatalog CreateCatalog() =>
-        new LlmVendorCatalog().Add(CreateStrict()).Add(CreateGateway());
+    internal static LlmProviderRegistry CreateRegistry() =>
+        new([new ConfigurableTestProvider(CreateStrict()), new ConfigurableTestProvider(CreateGateway())]);
 
     /// <summary>库默认的三个 quirk + 本测试自己实现的那个。</summary>
     internal static LlmQuirkRegistry CreateQuirkRegistry() =>
         LlmQuirkRegistry.CreateDefault().With(new TestVendorQuirk());
 
     internal static LlmClientFactory CreateFactory(ILlmTransport transport) =>
-        new(CreateCatalog(), transport, quirks: CreateQuirkRegistry());
+        new(CreateRegistry(), transport, quirks: CreateQuirkRegistry());
 
     internal static LlmConnection CreateConnection(string vendorId = Strict) => new(
         vendorId,
@@ -146,8 +146,8 @@ internal static class TestVendors
 
     internal static IReadOnlyDictionary<string, JsonElement> Resolve(string vendorId, LlmModel model)
     {
-        var vendor = CreateCatalog().GetRequired(vendorId);
+        var vendor = CreateRegistry().GetRequired(vendorId).Descriptor;
         return new LlmOptionResolver(CreateConnection(vendorId), model)
-            .Resolve(vendor.Protocols[model.Protocol].Parameters);
+            .Resolve(vendor.Protocols[model.Protocol ?? throw new InvalidOperationException("Expected an explicit test protocol.")].Parameters);
     }
 }

@@ -15,7 +15,6 @@ using SelfClaw.LlmProvider.Quirks.Abstractions;
 using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
 using SelfClaw.LlmProvider.Errors;
 using FluentAssertions;
 
@@ -66,11 +65,12 @@ public sealed class LlmProviderStandaloneTests
     }
 
     [Fact]
-    public void 程序集不内嵌任何厂商描述符()
+    public void 默认工厂无需外部描述符即可使用内置提供商()
     {
-        ProviderAssembly.GetManifestResourceNames()
-            .Should()
-            .NotContain(name => name.Contains("Vendor", StringComparison.OrdinalIgnoreCase),
-                "vendor data is product configuration and belongs to the caller");
+        var factory = LlmClientFactory.CreateDefault();
+        factory.ProviderDescriptors.Select(vendor => vendor.VendorId)
+            .Should().BeEquivalentTo("openai", "anthropic", "deepseek");
+        factory.CreateConnection("deepseek", "test-key").Endpoint
+            .Should().Be(new Uri("https://api.deepseek.com/"));
     }
 }

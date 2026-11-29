@@ -8,7 +8,6 @@ using SelfClaw.LlmProvider.Quirks.Abstractions;
 using SelfClaw.LlmProvider.Quirks.Dtos;
 using SelfClaw.LlmProvider.Quirks.Implementations;
 using SelfClaw.LlmProvider.Transport.Implementations;
-using SelfClaw.LlmProvider.Vendors.Implementations;
 
 
 namespace SelfClaw.Tests.LlmProvider;

@@ -9,4 +9,5 @@ namespace SelfClaw.LlmProvider.Vendors.Dtos;
 /// <param name="Quirks">该协议额外的请求形状调整。</param>
 public sealed record LlmVendorProtocol(
     IReadOnlyList<LlmVendorParameter>? Parameters = null,
-    IReadOnlyList<LlmQuirkRef>? Quirks = null);
+    IReadOnlyList<LlmQuirkRef>? Quirks = null,
+    bool ReplayReasoning = false);

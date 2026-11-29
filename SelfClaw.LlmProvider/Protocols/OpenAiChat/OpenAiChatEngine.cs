@@ -17,6 +17,13 @@ namespace SelfClaw.LlmProvider.Protocols.OpenAiChat;
 /// <summary>OpenAI Chat Completions 协议。</summary>
 internal sealed class OpenAiChatEngine : ILlmProtocolEngine
 {
+    private readonly bool _useLegacyOutputTokenLimit;
+
+    internal OpenAiChatEngine(bool useLegacyOutputTokenLimit = false)
+    {
+        _useLegacyOutputTokenLimit = useLegacyOutputTokenLimit;
+    }
+
     public string Protocol => LlmProtocols.OpenAiChat;
 
     public IChatClient CreateChatClient(LlmProtocolContext context, HttpClient httpClient)
@@ -25,7 +32,12 @@ internal sealed class OpenAiChatEngine : ILlmProtocolEngine
             context.Model.ModelId,
             new ApiKeyCredential(context.Connection.Credential.Value),
             CreateClientOptions(context, httpClient));
-        return new OpenAiChatReasoningReplayClient(client.AsIChatClient());
+        IChatClient chatClient = client.AsIChatClient();
+        if (_useLegacyOutputTokenLimit)
+            chatClient = new OpenAiChatOutputLimitClient(chatClient);
+        return context.Vendor.Protocols[Protocol].ReplayReasoning
+            ? new OpenAiChatReasoningReplayClient(chatClient)
+            : chatClient;
     }
 
     public ChatOptions CreateChatOptions(LlmProtocolContext context, IReadOnlyList<AITool> tools)

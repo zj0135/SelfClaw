@@ -7,7 +7,7 @@
 
 ## 1. 本轮结论
 
-1. 保留 `SelfClaw.LlmProvider`：零其他 SelfClaw 项目依赖，负责把连接、模型和凭据转换成 M.E.AI 对象。
+1. 保留 `SelfClaw.LlmProvider`：零其他 SelfClaw 项目依赖，以提供商为默认入口，内置 OpenAI/Anthropic/DeepSeek，把模型和凭据转换成 M.E.AI 对象，保留自定义提供商扩展。
 2. 新建 `SelfClaw.AgentContracts`：只放运行输入/输出、工具契约、上下文状态及外部交互协议，不放 Todo 规则、插件安装检查或提示词生成实现。
 3. 新建 `SelfClaw.AgentCore`：负责模型→工具→模型循环、上下文预算/压缩、事件、终止、取消与运行资源生命周期。
 4. AgentCore 面向 `IChatClient`、`ChatOptions` 与明确的模型能力；不强制引用 LlmProvider。应用可以使用 LlmProvider，也可以把自己已有的 `IChatClient` 交给内核。
@@ -197,16 +197,19 @@ LlmProvider 已能独立构建、打包和从仓库外的 .NET 10 控制台消�
 
 本轮修复后的契约：
 
+- 提供商通用接入知识由独立库维护；ILlmProvider 各自组合描述符、参数策略、协议扩展和模型发现。LlmProviderRegistry.CreateDefault 提供 OpenAI/Anthropic/DeepSeek；调用方实现 ILlmProvider 走同一执行链，提供商局部扩展互不影响。配置文件、目录扫描及配置来源由调用方负责。
+- LlmClientFactory.CreateDefault/CreateConnection 提供简单入口，模型 Protocol 可省略并按操作解析默认值；不替调用方选择模型。DeepSeek 首版覆盖 Chat Completions、思考参数、工具回放及模型发现；Qwen 未接入。
 - 连接明确指定 Bearer/Header/Query，所有模型操作与模型列表统一应用。SDK 自带认证由连接认证替换，Query 密钥不参与分页游标。
-- 厂商 auth 是调用方创建连接时的默认元数据；不会覆盖连接中的显式凭据。显式声明的 header-auth quirk 可再覆盖连接默认放置。
+- 厂商 auth 由 CreateConnection 应用为默认认证；不会覆盖连接中的显式凭据。显式声明的 header-auth quirk 可再覆盖连接默认放置。
 - 每次调用拥有认证/quirk 包装链；底层共享 transport 由调用方拥有。构造失败也清理已创建的链与客户端，清理异常不能遮蔽原始失败。
 - OpenAI Chat 与 Responses 支持声明式标量参数表；Responses 不再只读取硬编码白名单。Anthropic/Images/Embeddings 暂不支持参数表，声明后在创建时拒绝，使用其强类型选项或自定义协议引擎。
-- DTO 是纯数据；工厂/目录入口校验，图片能力判断由 LlmImageToolCapabilities 提供。
+- DTO 是纯数据；提供商注册/工厂入口校验，ProviderDescriptors 暴露只读元数据快照，图片能力判断由 LlmImageToolCapabilities 提供。
+- Chat reasoning_content 回放由提供商显式声明；DeepSeek 开启，OpenAI 关闭。需要该行为的调用方提供商设置 LlmVendorProtocol.ReplayReasoning；Responses SDK 工具信息补偿保留在协议引擎。
 - HasTypedConfiguration、gateLegacySources 和 display.maxOutputTokens 解释已移出类库。宿主负责旧配置优先级与目录兜底，再传 LlmModel.ReasoningEffort、Sampling、Limits 和显式选项。
 - 默认 transport 跟随系统代理；SelfClaw 接入时必须传自身出口，保留本地网络 UseProxy=false 的约定。
 - 库不负责成本计算、模型默认选择、凭据存储或日志脱敏政策。宿主继续执行其日志约束。
 
-库的详细 API、可复制的厂商描述符及认证/所有权说明见 [LlmProvider README](../SelfClaw.LlmProvider/README.md)。
+库的详细 API、调用方提供商实现示例及认证/所有权说明见 [LlmProvider README](../SelfClaw.LlmProvider/README.md)。
 
 **宿主仍未接入新库。** 当前测试通过不能证明桌面已经完成 provider 迁移；旧 AiChatClientFactory/adapter 在接入后必须删除，不能长期维持两份协议逻辑。
 
@@ -287,7 +290,7 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 ### 阶段 D：接入 LlmProvider 与交付验证
 
 - 宿主选择/解密模型并创建 LlmConnection/LlmModel；把客户端租约接入 AgentCore。
-- 由宿主提供厂商描述符、必要的网关 quirk 和代理 transport；验证实际提供商参数与日志政策。
+- 宿主消费内置提供商，通过 ILlmProvider 补充自定义接入、必要的网关 quirk 和代理 transport；验证实际提供商参数与日志政策。
 - 删除旧 provider 适配和重复配置解释逻辑。
 - 完成桌面冒烟及完整 publish 文件夹验证。数据库保持 v33，不迁移、不回填。
 
@@ -319,6 +322,8 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 分阶段测试矩阵见 [AgentCore 设计 §8](agent-core-design.md#8-验收矩阵)。本次定向验证范围见 §7.1；真实宿主事务、桌面接入及尚未实现的扩展不计入这些结果。
 
 ### 当前 provider 回归范围
+
+提供商职责、当前接入范围和最近验证记录见 [LlmProvider 设计](llm-provider-abstraction-design.md)。内置与调用方提供商都通过 ILlmProvider 验证，不要求配置文件或外部目录。
 
 认证矩阵覆盖五个模型协议入口、两种模型列表格式和三种凭据；另覆盖分页查询保留、header-auth 覆盖、共享 handler 复用、包装链释放、部分构造失败、客户端释放失败不遮蔽原异常、Chat/Responses 自定义参数及不支持参数表的明确拒绝。
 

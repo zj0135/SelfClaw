@@ -7,7 +7,7 @@ using SelfClaw.LlmProvider.Protocols.Dtos;
 using SelfClaw.LlmProvider.Quirks.Dtos;
 using SelfClaw.LlmProvider.Transport.Implementations;
 using SelfClaw.LlmProvider.Vendors.Dtos;
-using SelfClaw.LlmProvider.Vendors.Implementations;
+using SelfClaw.LlmProvider.Providers.Implementations;
 
 namespace SelfClaw.Tests.LlmProvider;
 
@@ -87,7 +87,7 @@ public sealed class LlmAuthenticationTests
         var vendor = new LlmVendorDescriptor("test", "Test", new Uri("https://api.test/v1/"),
             LlmProtocols.BuiltIn.ToDictionary(id => id, _ => new LlmVendorProtocol()),
             ModelListing: new LlmVendorModelListing(protocol == "anthropic-models" ? "anthropic" : "openai"), Quirks: quirks);
-        return new LlmClientFactory(new LlmVendorCatalog().Add(vendor), LlmTransports.FromHandler(handler));
+        return new LlmClientFactory(new LlmProviderRegistry([new ConfigurableTestProvider(vendor)]), LlmTransports.FromHandler(handler));
     }
 
     private static async Task SendAsync(LlmClientFactory factory, LlmConnection connection, string protocol)

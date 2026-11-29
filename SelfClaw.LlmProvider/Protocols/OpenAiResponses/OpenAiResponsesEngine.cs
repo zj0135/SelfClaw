@@ -42,6 +42,9 @@ internal sealed class OpenAiResponsesEngine : ILlmProtocolEngine
     private static OpenAICreateResponseOptions BuildRawOptions(LlmProtocolContext context)
     {
         var raw = new OpenAICreateResponseOptions();
+        // SDK patches propagate known nested paths into typed objects before serialization.
+        if (context.Parameters.Keys.Any(path => path.StartsWith("$.reasoning.", StringComparison.Ordinal)))
+            raw.ReasoningOptions = new ResponseReasoningOptions();
         OpenAiRequestPatch.Apply(ref raw.Patch, context.Parameters);
         // 此协议的 raw 选项优先于 ChatOptions，因此调用方解析好的输出预算也写入 raw。
         if (context.Model.Limits.MaxOutputTokens is { } maxOutputTokens)

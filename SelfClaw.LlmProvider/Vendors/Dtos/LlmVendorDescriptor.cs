@@ -6,7 +6,7 @@ namespace SelfClaw.LlmProvider.Vendors.Dtos;
 
 /// <summary>
 /// 一家厂商：它支持哪些协议、怎么认证、模型从哪列、以及每个协议下的专有参数与请求调整。
-/// 由 JSON 描述符提供，加厂商不需要写代码。
+/// 内置和调用方实现的 ILlmProvider 均通过此纯数据契约描述接入方式。
 /// </summary>
 /// <param name="VendorId">唯一标识，连接行引用它。</param>
 /// <param name="DisplayName">展示名。</param>
@@ -16,8 +16,7 @@ namespace SelfClaw.LlmProvider.Vendors.Dtos;
 /// <param name="AuthName">Header/Query 方式的参数名。</param>
 /// <param name="ModelListing">模型清单方式；null 表示不支持列出。</param>
 /// <param name="Quirks">厂商级请求调整，先于协议级应用。</param>
-/// <param name="Subtitle">可选展示副标题。</param>
-/// <param name="AccentColor">可选展示色，纯数据，本库不消费。</param>
+/// <param name="Defaults">各操作默认使用的协议。</param>
 public sealed record LlmVendorDescriptor(
     string VendorId,
     string DisplayName,
@@ -27,5 +26,4 @@ public sealed record LlmVendorDescriptor(
     string? AuthName = null,
     LlmVendorModelListing? ModelListing = null,
     IReadOnlyList<LlmQuirkRef>? Quirks = null,
-    string? Subtitle = null,
-    string? AccentColor = null);
+    LlmVendorDefaults? Defaults = null);
