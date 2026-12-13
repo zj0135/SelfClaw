@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 using FluentAssertions;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Appearance.Models;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Settings;
 

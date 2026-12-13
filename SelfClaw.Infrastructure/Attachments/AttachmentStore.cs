@@ -1,6 +1,7 @@
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 
 namespace SelfClaw.Infrastructure.Attachments;
 
@@ -13,7 +14,7 @@ internal sealed class AttachmentStore : IAttachmentStore
     public AttachmentStore(StoragePaths storagePaths)
     {
         ArgumentNullException.ThrowIfNull(storagePaths);
-        _root = AttachmentPathResolver.ResolveRoot(storagePaths.AppDataDirectory);
+        _root = AttachmentPathRules.ResolveRoot(storagePaths.AppDataDirectory);
     }
 
     public async Task<MessageAttachmentRecord> IngestAsync(
@@ -28,7 +29,7 @@ internal sealed class AttachmentStore : IAttachmentStore
         ArgumentException.ThrowIfNullOrWhiteSpace(mediaType);
 
         var normalizedMediaType = mediaType.Trim().ToLowerInvariant();
-        if (!AttachmentPathResolver.TryResolveExtension(normalizedMediaType, out var extension))
+        if (!AttachmentPathRules.TryResolveExtension(normalizedMediaType, out var extension))
         {
             throw new ArgumentException($"Unsupported attachment media type '{mediaType}'.", nameof(mediaType));
         }
@@ -41,7 +42,7 @@ internal sealed class AttachmentStore : IAttachmentStore
         }
 
         var attachmentId = Guid.NewGuid();
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_root, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_root, conversationId);
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, attachmentId.ToString("D") + extension);
         await File.WriteAllBytesAsync(path, bytes, cancellationToken).ConfigureAwait(false);
@@ -61,7 +62,7 @@ internal sealed class AttachmentStore : IAttachmentStore
     public Task DeleteAsync(Guid conversationId, Guid attachmentId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_root, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_root, conversationId);
         if (!Directory.Exists(directory))
         {
             return Task.CompletedTask;
@@ -80,7 +81,7 @@ internal sealed class AttachmentStore : IAttachmentStore
     public Task DeleteConversationAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_root, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_root, conversationId);
         if (Directory.Exists(directory))
         {
             Directory.Delete(directory, recursive: true);
@@ -102,10 +103,10 @@ internal sealed class AttachmentStore : IAttachmentStore
             }
 
             // The stream is bounded while reading so an oversized upload never fills memory first.
-            if (buffer.Length + read > AttachmentPathResolver.MaximumByteLength)
+            if (buffer.Length + read > AttachmentPathRules.MaximumByteLength)
             {
                 throw new ArgumentException(
-                    $"Attachment exceeds the {AttachmentPathResolver.MaximumByteLength / (1024 * 1024)} MiB limit.", nameof(content));
+                    $"Attachment exceeds the {AttachmentPathRules.MaximumByteLength / (1024 * 1024)} MiB limit.", nameof(content));
             }
 
             buffer.Write(chunk, 0, read);

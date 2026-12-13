@@ -1,19 +1,14 @@
 using SelfClaw.Core.Models;
 
-namespace SelfClaw.Infrastructure.Attachments;
+namespace SelfClaw.Core.Storage;
 
 /// <summary>
-/// Single source of truth for the attachment layout: the writer, the transcript URL projector, the
-/// desktop bridge and the cleanup paths must agree on it, or files land where nothing can read them.
+/// Single source of truth for the attachment storage layout, limits, media types and containment rules:
+/// the writer, the queue, the bridge and the cleanup paths must agree on them, or files land where
+/// nothing can read them.
 /// </summary>
-public static class AttachmentPathResolver
+public static class AttachmentPathRules
 {
-    /// <summary>
-    /// Virtual host the transcript renderer loads attachments from. It lives here because
-    /// <see cref="CreateSourceUrl"/> is what turns a stored file into a renderable URL.
-    /// </summary>
-    public const string AttachmentHostName = "attachments.selfclaw.local";
-
     /// <summary>The one authoritative single-image ceiling: the store, the bridge and the queue all read it.</summary>
     public const int MaximumByteLength = 10 * 1024 * 1024;
 
@@ -64,72 +59,18 @@ public static class AttachmentPathResolver
         return Path.Combine(root, conversationId.ToString("D"));
     }
 
+    public static bool TryResolveContainedPath(string root, string relativePath, out string fullPath)
+        => StoragePathContainment.TryResolveContainedPath(root, relativePath, out fullPath);
+
     public static bool TryResolveExistingFile(string root, string relativePath, out string fullPath)
-    {
-        fullPath = string.Empty;
-        if (string.IsNullOrWhiteSpace(root)
-            || string.IsNullOrWhiteSpace(relativePath)
-            || Path.IsPathRooted(relativePath))
-        {
-            return false;
-        }
-
-        try
-        {
-            var normalizedRoot = Path.GetFullPath(root);
-            var candidate = Path.GetFullPath(Path.Combine(normalizedRoot, relativePath));
-            // Same containment rule as TranscriptMessageProjector: a ".." relative result, or an
-            // absolute one (path on another volume), means the file escaped the attachment root.
-            var contained = Path.GetRelativePath(normalizedRoot, candidate);
-            if (contained.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(contained))
-            {
-                return false;
-            }
-
-            if (!File.Exists(candidate))
-            {
-                return false;
-            }
-
-            fullPath = candidate;
-            return true;
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+        => StoragePathContainment.TryResolveExistingFile(root, relativePath, out fullPath);
 
     /// <summary>
     /// Maps an absolute storage path back to a root-relative path. The queue persists only this form, so a
     /// stored reference can never point outside the attachment root.
     /// </summary>
     public static bool TryCreateRelativePath(string root, string fullPath, out string relativePath)
-    {
-        relativePath = string.Empty;
-        if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(fullPath) || !Path.IsPathRooted(fullPath))
-        {
-            return false;
-        }
-
-        string candidate;
-        try
-        {
-            candidate = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(fullPath));
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-
-        if (candidate.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(candidate) || candidate == ".")
-        {
-            return false;
-        }
-
-        relativePath = candidate;
-        return true;
-    }
+        => StoragePathContainment.TryCreateRelativePath(root, fullPath, out relativePath);
 
     /// <summary>
     /// Resolves a persisted absolute storage path to a file inside the attachment root. The queue stores
@@ -177,44 +118,4 @@ public static class AttachmentPathResolver
 
     public static bool TryResolveMediaType(string fileName, out string mediaType)
         => MediaTypeByExtension.TryGetValue(Path.GetExtension(fileName ?? string.Empty), out mediaType!);
-
-    public static string CreateSourceUrl(string relativePath)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
-        var normalizedPath = relativePath
-            .Replace(Path.DirectorySeparatorChar, '/')
-            .Replace(Path.AltDirectorySeparatorChar, '/');
-        return $"https://{AttachmentHostName}/{Uri.EscapeDataString(normalizedPath).Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)}";
-    }
-
-    /// <summary>
-    /// Maps a persisted absolute storage path to the transcript URL. Containment and existence go through
-    /// <see cref="TryResolveExistingFile"/> so the writer, the projector and the bridge keep one rule.
-    /// </summary>
-    public static bool TryCreateSourceUrl(string root, string fullPath, out string? sourceUrl)
-    {
-        sourceUrl = null;
-        if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(fullPath))
-        {
-            return false;
-        }
-
-        string relativePath;
-        try
-        {
-            relativePath = Path.GetRelativePath(Path.GetFullPath(root), Path.GetFullPath(fullPath));
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or NotSupportedException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-
-        if (!TryResolveExistingFile(root, relativePath, out _))
-        {
-            return false;
-        }
-
-        sourceUrl = CreateSourceUrl(relativePath);
-        return true;
-    }
 }

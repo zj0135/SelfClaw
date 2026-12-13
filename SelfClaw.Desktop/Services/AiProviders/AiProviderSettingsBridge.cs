@@ -1,10 +1,8 @@
-using SelfClaw.Core.Runtime;
-using SelfClaw.Core.Interfaces;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SelfClaw.Infrastructure.AiProviders.Abstractions;
-using SelfClaw.Infrastructure.AiProviders.Models;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Runtime;
 
 namespace SelfClaw.Desktop.Services.AiProviders;
 

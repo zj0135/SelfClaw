@@ -10,7 +10,7 @@ using SelfClaw.Infrastructure.Extensions.Mcp;
 using SelfClaw.Infrastructure.Extensions.Mcp.Models;
 using SelfClaw.Infrastructure.Extensions.Models;
 using SelfClaw.Infrastructure.Extensions.Plugins;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Infrastructure.Extensions;
 

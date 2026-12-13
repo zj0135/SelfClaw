@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime.Tooling;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Desktop.Services.Transcript;
 

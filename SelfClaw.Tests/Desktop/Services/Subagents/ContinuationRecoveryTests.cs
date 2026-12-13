@@ -12,7 +12,7 @@ using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Infrastructure.Tools.Workspace;
 using SelfClaw.Tests.Infrastructure.Agents.Runtime;
 using SelfClaw.Tests.TestDoubles;

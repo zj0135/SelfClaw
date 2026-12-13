@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Automation;
 
 namespace SelfClaw.Desktop.Services.Automation;
 
@@ -18,7 +17,7 @@ internal sealed class AutomationTaskService : IAutomationTaskService
 
     private readonly IAutomationTaskStore _taskStore;
     private readonly IAutomationRunStore _runStore;
-    private readonly AutomationScheduleCalculator _calculator;
+    private readonly IAutomationScheduleCalculator _calculator;
     private readonly AutomationSchedulerHost _scheduler;
     private readonly AutomationChangeNotifier _notifier;
     private readonly AutomationRunCancellationRegistry _cancellations;
@@ -29,7 +28,7 @@ internal sealed class AutomationTaskService : IAutomationTaskService
     public AutomationTaskService(
         IAutomationTaskStore taskStore,
         IAutomationRunStore runStore,
-        AutomationScheduleCalculator calculator,
+        IAutomationScheduleCalculator calculator,
         AutomationSchedulerHost scheduler,
         AutomationChangeNotifier notifier,
         AutomationRunCancellationRegistry cancellations,
@@ -42,7 +41,7 @@ internal sealed class AutomationTaskService : IAutomationTaskService
     internal AutomationTaskService(
         IAutomationTaskStore taskStore,
         IAutomationRunStore runStore,
-        AutomationScheduleCalculator calculator,
+        IAutomationScheduleCalculator calculator,
         AutomationSchedulerHost scheduler,
         AutomationChangeNotifier notifier,
         AutomationRunCancellationRegistry cancellations,

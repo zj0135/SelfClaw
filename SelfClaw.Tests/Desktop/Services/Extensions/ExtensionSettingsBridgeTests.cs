@@ -9,7 +9,7 @@ using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Extensions;
 

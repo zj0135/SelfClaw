@@ -9,7 +9,7 @@ using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Agents.Runtime;
 using SelfClaw.Infrastructure.AiProviders.Abstractions;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 using Xunit.Abstractions;
 

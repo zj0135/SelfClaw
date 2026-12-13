@@ -1,3 +1,5 @@
+using SelfClaw.Core.Storage;
+
 namespace SelfClaw.Infrastructure.Attachments;
 
 /// <summary>
@@ -17,25 +19,25 @@ internal static class ImageSignatures
     {
         if (header.StartsWith(Png))
         {
-            mediaType = AttachmentPathResolver.PngMediaType;
+            mediaType = AttachmentPathRules.PngMediaType;
             return true;
         }
 
         if (header.StartsWith(Jpeg))
         {
-            mediaType = AttachmentPathResolver.JpegMediaType;
+            mediaType = AttachmentPathRules.JpegMediaType;
             return true;
         }
 
         if (header.StartsWith(Gif))
         {
-            mediaType = AttachmentPathResolver.GifMediaType;
+            mediaType = AttachmentPathRules.GifMediaType;
             return true;
         }
 
         if (IsWebp(header))
         {
-            mediaType = AttachmentPathResolver.WebpMediaType;
+            mediaType = AttachmentPathRules.WebpMediaType;
             return true;
         }
 
@@ -45,11 +47,11 @@ internal static class ImageSignatures
 
     internal static bool Matches(ReadOnlySpan<byte> bytes, string mediaType) => mediaType switch
     {
-        AttachmentPathResolver.PngMediaType => bytes.StartsWith(Png),
-        AttachmentPathResolver.JpegMediaType => bytes.StartsWith(Jpeg),
-        AttachmentPathResolver.GifMediaType => bytes.StartsWith(Gif),
+        AttachmentPathRules.PngMediaType => bytes.StartsWith(Png),
+        AttachmentPathRules.JpegMediaType => bytes.StartsWith(Jpeg),
+        AttachmentPathRules.GifMediaType => bytes.StartsWith(Gif),
         // WebP hides its marker behind the four RIFF size bytes.
-        AttachmentPathResolver.WebpMediaType => IsWebp(bytes),
+        AttachmentPathRules.WebpMediaType => IsWebp(bytes),
         _ => false
     };
 

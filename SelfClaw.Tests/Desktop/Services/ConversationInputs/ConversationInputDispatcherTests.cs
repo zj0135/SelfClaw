@@ -6,6 +6,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
@@ -227,7 +228,7 @@ public sealed class ConversationInputDispatcherTests
         reference.FileName.Should().Be("photo.png");
         reference.MediaType.Should().Be("image/png");
         reference.ByteLength.Should().Be(attachment.ByteLength);
-        reference.RelativePath.Should().Be(AttachmentPathResolver.CreateRelativePath(conversation, attachment.Id, "image/png"));
+        reference.RelativePath.Should().Be(AttachmentPathRules.CreateRelativePath(conversation, attachment.Id, "image/png"));
 
         // A row written before the attachments field existed must keep reading as "no attachments".
         await harness.Fixture.ExecuteAsync("""

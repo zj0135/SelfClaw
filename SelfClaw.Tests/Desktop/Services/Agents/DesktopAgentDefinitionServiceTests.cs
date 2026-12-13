@@ -3,7 +3,7 @@ using System.Text;
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Agents;
 

@@ -4,7 +4,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Git;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Infrastructure.Git;

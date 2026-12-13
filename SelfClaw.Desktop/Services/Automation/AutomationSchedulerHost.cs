@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Automation;
 
 namespace SelfClaw.Desktop.Services.Automation;
 
@@ -17,7 +16,7 @@ internal sealed class AutomationSchedulerHost : BackgroundService
 {
     private readonly IAutomationTaskStore _taskStore;
     private readonly IAutomationRunStore _runStore;
-    private readonly AutomationScheduleCalculator _calculator;
+    private readonly IAutomationScheduleCalculator _calculator;
     private readonly IAutomationStartupRecovery _recovery;
     private readonly IAutomationRunExecutor _executor;
     private readonly IAutomationScheduleRegistrar _registrar;
@@ -33,7 +32,7 @@ internal sealed class AutomationSchedulerHost : BackgroundService
     public AutomationSchedulerHost(
         IAutomationTaskStore taskStore,
         IAutomationRunStore runStore,
-        AutomationScheduleCalculator calculator,
+        IAutomationScheduleCalculator calculator,
         IAutomationStartupRecovery recovery,
         IAutomationRunExecutor executor,
         IAutomationScheduleRegistrar registrar,
@@ -48,7 +47,7 @@ internal sealed class AutomationSchedulerHost : BackgroundService
     internal AutomationSchedulerHost(
         IAutomationTaskStore taskStore,
         IAutomationRunStore runStore,
-        AutomationScheduleCalculator calculator,
+        IAutomationScheduleCalculator calculator,
         IAutomationStartupRecovery recovery,
         IAutomationRunExecutor executor,
         IAutomationScheduleRegistrar registrar,
@@ -157,7 +156,7 @@ internal sealed class AutomationSchedulerHost : BackgroundService
         }
 
         var now = _timeProvider.GetUtcNow();
-        if (AutomationScheduleCalculator.ClassifyMissed(scheduledForUtc, now) == AutomationMissedRunDisposition.Stale)
+        if (_calculator.ClassifyMissed(scheduledForUtc, now) == AutomationMissedRunDisposition.Stale)
         {
             await InsertSkippedAsync(task, AutomationRunTrigger.Scheduled, scheduledForUtc, AutomationRunSkipReason.Stale, now, cancellationToken).ConfigureAwait(false);
             await AdvanceTaskAsync(task, null, now, cancellationToken).ConfigureAwait(false);
@@ -198,7 +197,7 @@ internal sealed class AutomationSchedulerHost : BackgroundService
                 continue;
             }
 
-            if (AutomationScheduleCalculator.ClassifyMissed(due, now) == AutomationMissedRunDisposition.Stale)
+            if (_calculator.ClassifyMissed(due, now) == AutomationMissedRunDisposition.Stale)
             {
                 await InsertSkippedAsync(task, AutomationRunTrigger.CatchUp, due, AutomationRunSkipReason.Stale, now, cancellationToken).ConfigureAwait(false);
                 await AdvanceTaskAsync(task, null, now, cancellationToken).ConfigureAwait(false);

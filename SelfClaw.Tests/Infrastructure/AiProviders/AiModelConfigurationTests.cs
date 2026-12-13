@@ -10,7 +10,7 @@ using SelfClaw.Infrastructure.AiProviders.Http;
 using SelfClaw.Infrastructure.AiProviders.OpenAi;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Infrastructure.AiProviders;

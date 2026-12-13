@@ -12,7 +12,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Infrastructure.AiProviders.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.AiProviders;
@@ -31,11 +31,7 @@ using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
 using SelfClaw.Desktop.ViewModels;
-using SelfClaw.Infrastructure.AiProviders.Abstractions;
 using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Extensions;
-using SelfClaw.Infrastructure.Extensions.Abstractions;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.WebView;
 

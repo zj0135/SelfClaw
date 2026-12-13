@@ -39,13 +39,13 @@
 
 ### 3.1 唯一路径权威
 
-`SelfClaw.Infrastructure/Attachments/AttachmentPathResolver.cs`（`public static`）是布局、上限、媒体类型与 URL 规则的唯一来源，写入方、转录投影、桌面桥和清理路径都调它：
+`SelfClaw.Core/Storage/AttachmentPathRules.cs`（`public static`）是布局、上限、媒体类型与越界 containment 规则的唯一来源，写入方、转录投影、桌面桥和清理路径都调它；WebView 虚拟主机 URL 构造收口在 `SelfClaw.Desktop/Services/WebView/WebViewMediaAssetUrls.cs`：
 
 - 根目录 `{AppData}/attachments`、会话目录 `{root}/{conversationId}`、目录名字面量只在这里定义一份。
 - `MaximumByteLength = 10 * 1024 * 1024` 是宿主唯一权威数值；`AllowedMediaTypes` 是唯一白名单；扩展名与媒体类型双向映射也只在这里。
 - `TryResolveExistingFile` / `TryCreateRelativePath` / `TryResolveStoredFile` 共用同一套根内包含性判定（`Path.GetRelativePath` 结果不以 `..` 开头且非绝对路径），因此「能写」「能读」「能投影」不会各有一套规则。
 - `CreateRelativePath(conversationId, attachmentId, mediaType)` 由引用推出相对路径：发送侧只报 id + 元数据，路径永远由宿主推导。
-- `CreateSourceUrl` / `TryCreateSourceUrl` 生成 `https://attachments.selfclaw.local/...`，与转录图片逐字一致（分隔符统一 `/`、`Uri.EscapeDataString` 后还原 `%2F`）；文件不存在时返回 false，序列化时省略 `previewUrl`，前端显示占位。
+- `WebViewMediaAssetUrls.CreateAttachmentSourceUrl` / `TryCreateAttachmentSourceUrl` 生成 `https://attachments.selfclaw.local/...`，与转录图片逐字一致（分隔符统一 `/`、`Uri.EscapeDataString` 后还原 `%2F`）；文件不存在时返回 false，序列化时省略 `previewUrl`，前端显示占位。
 - `CreateRecord` 只负责 `AttachmentReference` + 绝对路径 → `MessageAttachmentRecord` 的记录形状；包含性、存在性、跳过策略与时间策略留在各自调用点。
 
 ### 3.2 写入与删除
@@ -98,7 +98,7 @@
 
 ## 6. 回合贯通
 
-- 队列里持久化的是 `AttachmentReference`（相对路径），回合需要的是 `MessageAttachmentRecord`（绝对 `StoragePath`）。转换统一走 `AttachmentPathResolver.TryResolveExistingFile` + `CreateRecord`：首发 claim、steer 消费与测试夹具复用同一形状，路径不在 dispatcher 或仓储里手拼。
+- 队列里持久化的是 `AttachmentReference`（相对路径），回合需要的是 `MessageAttachmentRecord`（绝对 `StoragePath`）。转换统一走 `AttachmentPathRules.TryResolveExistingFile` + `CreateRecord`：首发 claim、steer 消费与测试夹具复用同一形状，路径不在 dispatcher 或仓储里手拼。
 - 消费时文件已不存在 → 跳过该附件并记 warning（准入已校验过一次，这里是二次兜底，不让整条输入失败；boundary 路径无 logger，静默跳过）。
 - `ConversationTurnEngine` 在 `InsertUserAsync` 之前把记录的 `MessageId` 重绑为本回合用户消息 id（`ReplaceAttachmentsAsync` 会校验该相等性）。
 - 用户消息落库后 `message_attachments` 出现真实行；附件不进入子代理与 CLI 路径。

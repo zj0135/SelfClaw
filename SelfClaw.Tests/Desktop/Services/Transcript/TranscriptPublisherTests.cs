@@ -4,7 +4,7 @@ using System.Windows.Threading;
 using FluentAssertions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;

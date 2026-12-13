@@ -19,7 +19,7 @@ using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Infrastructure;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using Serilog;
 using Serilog.Events;
 using TickerQ.DependencyInjection;

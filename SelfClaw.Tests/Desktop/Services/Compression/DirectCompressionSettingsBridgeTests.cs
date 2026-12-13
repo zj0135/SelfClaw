@@ -7,7 +7,7 @@ using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Compression;

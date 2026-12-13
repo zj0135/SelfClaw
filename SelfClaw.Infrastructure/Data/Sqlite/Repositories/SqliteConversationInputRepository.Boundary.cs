@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Core.Storage;
 using SelfClaw.Infrastructure.Data.Sqlite.Models;
 
 namespace SelfClaw.Infrastructure.Data.Sqlite.Repositories;
@@ -62,7 +62,7 @@ internal sealed partial class SqliteConversationInputRepository
     {
         var messages = new List<MessageRecord>();
         var at = DateTimeOffset.UtcNow;
-        var attachmentsRoot = AttachmentPathResolver.ResolveRoot(_database.Paths.AppDataDirectory);
+        var attachmentsRoot = AttachmentPathRules.ResolveRoot(_database.Paths.AppDataDirectory);
         for (var index = 0; index < commit.Batch.Inputs.Count; index++)
         {
             var input = commit.Batch.Inputs[index];
@@ -85,8 +85,8 @@ internal sealed partial class SqliteConversationInputRepository
         var records = new List<MessageAttachmentRecord>(references.Count);
         foreach (var reference in references)
         {
-            if (!AttachmentPathResolver.TryResolveExistingFile(root, reference.RelativePath, out var fullPath)) continue;
-            records.Add(AttachmentPathResolver.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
+            if (!AttachmentPathRules.TryResolveExistingFile(root, reference.RelativePath, out var fullPath)) continue;
+            records.Add(AttachmentPathRules.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
         }
 
         return records.Count == 0 ? null : records;

@@ -2,15 +2,15 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Infrastructure.Attachments;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Extensions.Skills;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Tests.TestDoubles;
 
@@ -91,12 +91,12 @@ internal sealed class ConversationTurnTestContext : IDisposable
     internal async Task<AttachmentReference> SeedPendingSteerWithAttachmentAsync(string prompt)
     {
         var attachmentId = Guid.NewGuid();
-        var root = AttachmentPathResolver.ResolveRoot(Database.Paths.AppDataDirectory);
-        var relativePath = AttachmentPathResolver.CreateRelativePath(Conversation.Id, attachmentId,
-            AttachmentPathResolver.PngMediaType);
-        Directory.CreateDirectory(AttachmentPathResolver.ResolveConversationDirectory(root, Conversation.Id));
+        var root = AttachmentPathRules.ResolveRoot(Database.Paths.AppDataDirectory);
+        var relativePath = AttachmentPathRules.CreateRelativePath(Conversation.Id, attachmentId,
+            AttachmentPathRules.PngMediaType);
+        Directory.CreateDirectory(AttachmentPathRules.ResolveConversationDirectory(root, Conversation.Id));
         await File.WriteAllBytesAsync(Path.Combine(root, relativePath), PngBytes);
-        var reference = new AttachmentReference(attachmentId, "steer.png", AttachmentPathResolver.PngMediaType,
+        var reference = new AttachmentReference(attachmentId, "steer.png", AttachmentPathRules.PngMediaType,
             PngBytes.Length, relativePath);
         await SeedPendingSteersAsync([reference], [prompt]);
         return reference;

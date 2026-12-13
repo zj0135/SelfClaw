@@ -2,7 +2,7 @@ using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Infrastructure.Data.Sqlite;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Infrastructure.Data.Sqlite;
 

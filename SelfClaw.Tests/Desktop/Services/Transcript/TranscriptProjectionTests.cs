@@ -4,7 +4,7 @@ using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime.Tooling;
 using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
 

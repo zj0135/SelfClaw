@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.AiProviders;
@@ -655,19 +655,19 @@ internal sealed class WebViewMessageRouter : IDisposable
             || ReadOptionalString(item, "fileName") is not { Length: > 0 and <= 260 } fileName
             || ReadOptionalString(item, "mediaType") is not { } mediaType
             || !item.TryGetProperty("byteLength", out var byteLengthElement) || !byteLengthElement.TryGetInt64(out var byteLength)
-            || byteLength is <= 0 or > AttachmentPathResolver.MaximumByteLength)
+            || byteLength is <= 0 or > AttachmentPathRules.MaximumByteLength)
         {
             return null;
         }
 
         var normalizedMediaType = mediaType.Trim().ToLowerInvariant();
-        if (!AttachmentPathResolver.AllowedMediaTypes.Contains(normalizedMediaType))
+        if (!AttachmentPathRules.AllowedMediaTypes.Contains(normalizedMediaType))
         {
             return null;
         }
 
-        var relativePath = AttachmentPathResolver.CreateRelativePath(conversationId, attachmentId, normalizedMediaType);
-        return AttachmentPathResolver.TryResolveExistingFile(root, relativePath, out var fullPath)
+        var relativePath = AttachmentPathRules.CreateRelativePath(conversationId, attachmentId, normalizedMediaType);
+        return AttachmentPathRules.TryResolveExistingFile(root, relativePath, out var fullPath)
             ? new MessageAttachmentRecord(attachmentId, Guid.Empty, MessageAttachmentKind.Image, fileName,
                 normalizedMediaType, fullPath, byteLength, DateTimeOffset.UtcNow)
             : null;

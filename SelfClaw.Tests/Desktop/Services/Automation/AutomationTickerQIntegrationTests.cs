@@ -9,7 +9,7 @@ using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using TickerQ.DependencyInjection;
 using TickerQ.Utilities.Enums;
 
@@ -37,7 +37,7 @@ public sealed class AutomationTickerQIntegrationTests : IDisposable
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.Services.AddSingleton<IAutomationTaskStore>(taskStore);
         builder.Services.AddSingleton<IAutomationRunStore>(runStore);
-        builder.Services.AddSingleton(new AutomationScheduleCalculator(TimeZoneInfo.Local));
+        builder.Services.AddSingleton<IAutomationScheduleCalculator>(new AutomationScheduleCalculator(TimeZoneInfo.Local));
         builder.Services.AddSingleton<IAutomationStartupRecovery>(new AutomationStartupRecovery(database));
         builder.Services.AddAutomationScheduler();
         // This test only proves TickerQ wakes the scheduler and a claimed run reaches its executor.

@@ -9,7 +9,7 @@ using FluentAssertions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.ImageGeneration;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using Xunit;
 
 namespace SelfClaw.Tests.Desktop.Services.ImageGeneration;

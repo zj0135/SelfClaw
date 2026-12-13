@@ -1,4 +1,4 @@
-namespace SelfClaw.Infrastructure.Options;
+namespace SelfClaw.Core.Options;
 
 public static class StoragePathDefaults
 {

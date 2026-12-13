@@ -1,9 +1,10 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
 using System.IO;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime.Tooling;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Storage;
+using SelfClaw.Desktop.Services.Transcript.Views;
+using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Transcript;
 
@@ -184,8 +185,8 @@ internal sealed class TranscriptMessageProjector
     }
 
     private string? TryCreateAttachmentSourceUrl(MessageAttachmentRecord attachment)
-        => AttachmentPathResolver.TryCreateSourceUrl(
-            AttachmentPathResolver.ResolveRoot(_storagePaths.AppDataDirectory),
+        => WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(
+            AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory),
             attachment.StoragePath,
             out var sourceUrl)
             ? sourceUrl

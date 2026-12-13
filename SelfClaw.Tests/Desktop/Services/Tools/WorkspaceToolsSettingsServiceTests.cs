@@ -2,7 +2,7 @@ using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Tools;
 

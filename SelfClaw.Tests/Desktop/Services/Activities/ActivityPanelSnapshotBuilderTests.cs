@@ -1,7 +1,7 @@
 using FluentAssertions;
 using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.Activities.Models;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Activities;

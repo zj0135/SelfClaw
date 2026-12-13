@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Infrastructure.Git;
 

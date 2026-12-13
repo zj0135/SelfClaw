@@ -1,6 +1,5 @@
 using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.AiProviders.Abstractions;
-using SelfClaw.Infrastructure.AiProviders.Models;
 
 namespace SelfClaw.Tests.TestDoubles;
 

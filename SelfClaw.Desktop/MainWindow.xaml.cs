@@ -11,9 +11,8 @@ using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.ViewModels;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.ImageGeneration;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Windowing;
 using Microsoft.Extensions.Logging;
 
@@ -173,19 +172,19 @@ public sealed partial class MainWindow : Window
                 assetsRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
 
-            var attachmentsRootPath = AttachmentPathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+            var attachmentsRootPath = AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory);
             Directory.CreateDirectory(attachmentsRootPath);
             TranscriptView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                AttachmentPathResolver.AttachmentHostName,
+                WebViewMediaAssetUrls.AttachmentHostName,
                 attachmentsRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
 
             // Generated images are served the same way attachments are: as URLs, so a four-image batch
             // never has to travel back through postMessage as base64.
-            var generatedImagesRootPath = GeneratedImagePathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+            var generatedImagesRootPath = GeneratedImagePathRules.ResolveRoot(_storagePaths.AppDataDirectory);
             Directory.CreateDirectory(generatedImagesRootPath);
             TranscriptView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                GeneratedImagePathResolver.HostName,
+                WebViewMediaAssetUrls.GeneratedImageHostName,
                 generatedImagesRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
 

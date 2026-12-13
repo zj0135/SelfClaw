@@ -3,13 +3,12 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Infrastructure.Automation;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Desktop.Services.Automation;
 
@@ -29,7 +28,7 @@ internal sealed class AutomationBridge : IDisposable
     private readonly IAutomationTaskStore _taskStore;
     private readonly IAutomationRunStore _runStore;
     private readonly IAutomationTaskService _taskService;
-    private readonly AutomationScheduleCalculator _calculator;
+    private readonly IAutomationScheduleCalculator _calculator;
     private readonly AutomationSchedulerHost _scheduler;
     private readonly AutomationChangeNotifier _notifier;
     private readonly AutomationRunCancellationRegistry _cancellations;
@@ -48,7 +47,7 @@ internal sealed class AutomationBridge : IDisposable
         IAutomationTaskStore taskStore,
         IAutomationRunStore runStore,
         IAutomationTaskService taskService,
-        AutomationScheduleCalculator calculator,
+        IAutomationScheduleCalculator calculator,
         AutomationSchedulerHost scheduler,
         AutomationChangeNotifier notifier,
         AutomationRunCancellationRegistry cancellations,

@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Infrastructure;
@@ -9,9 +10,8 @@ using SelfClaw.Infrastructure.Agents.Runtime;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.AiProviders;
 using SelfClaw.Infrastructure.AiProviders.Abstractions;
-using SelfClaw.Infrastructure.AiProviders.Models;
+using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Tests.Infrastructure.DependencyInjection;
 
@@ -88,6 +88,7 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
         var settingsService = provider.GetRequiredService<IAiProviderSettingsService>();
         var modelCatalog = provider.GetRequiredService<IAiModelCatalog>();
         var chatClientFactory = provider.GetRequiredService<IAiChatClientFactory>();
+        var scheduleCalculator = provider.GetRequiredService<IAutomationScheduleCalculator>();
 
         repository.Should().BeOfType<SqliteAiProviderRepository>();
         packageRepository.Should().BeOfType<SqliteExtensionRepository>();
@@ -112,6 +113,7 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
         registry.GetRequiredAdapter(AiProviderKind.Anthropic).ProviderKind.Should().Be(AiProviderKind.Anthropic);
         settingsService.Should().BeOfType<AiProviderSettingsService>();
         chatClientFactory.Should().BeOfType<AiChatClientFactory>();
+        scheduleCalculator.Should().BeOfType<AutomationScheduleCalculator>();
     }
 
     public void Dispose()

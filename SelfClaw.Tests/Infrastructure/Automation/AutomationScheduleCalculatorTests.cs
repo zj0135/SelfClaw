@@ -1,4 +1,5 @@
 using FluentAssertions;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Infrastructure.Automation;
@@ -144,13 +145,14 @@ public sealed class AutomationScheduleCalculatorTests
     [Fact]
     public void Classify_missed_uses_the_six_hour_grace_boundary()
     {
+        IAutomationScheduleCalculator calculator = new AutomationScheduleCalculator(PlusEight);
         var now = Utc(2026, 1, 1, 12, 0);
 
-        AutomationScheduleCalculator.ClassifyMissed(now - TimeSpan.FromHours(5) - TimeSpan.FromMinutes(59), now)
+        calculator.ClassifyMissed(now - TimeSpan.FromHours(5) - TimeSpan.FromMinutes(59), now)
             .Should().Be(AutomationMissedRunDisposition.CatchUp);
-        AutomationScheduleCalculator.ClassifyMissed(now - TimeSpan.FromHours(6), now)
+        calculator.ClassifyMissed(now - TimeSpan.FromHours(6), now)
             .Should().Be(AutomationMissedRunDisposition.CatchUp);
-        AutomationScheduleCalculator.ClassifyMissed(now - TimeSpan.FromHours(6) - TimeSpan.FromMinutes(1), now)
+        calculator.ClassifyMissed(now - TimeSpan.FromHours(6) - TimeSpan.FromMinutes(1), now)
             .Should().Be(AutomationMissedRunDisposition.Stale);
     }
 

@@ -24,7 +24,7 @@ using SelfClaw.Infrastructure.Extensions.Skills;
 using SelfClaw.Infrastructure.Extensions.Abstractions;
 using SelfClaw.Infrastructure.Extensions.Mcp;
 using SelfClaw.Infrastructure.Extensions.Plugins;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Infrastructure.Git;
 using SelfClaw.Infrastructure.Network;
 using SelfClaw.Infrastructure.Security;
@@ -74,7 +74,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<AutomationStartupRecovery>();
         services.AddSingleton<IAutomationStartupRecovery>(serviceProvider =>
             serviceProvider.GetRequiredService<AutomationStartupRecovery>());
-        services.AddSingleton(new AutomationScheduleCalculator(TimeZoneInfo.Local));
+        services.AddSingleton<IAutomationScheduleCalculator>(new AutomationScheduleCalculator(TimeZoneInfo.Local));
         services.AddSingleton<SqliteAutomationTaskRepository>();
         services.AddSingleton<IAutomationTaskStore>(serviceProvider =>
             serviceProvider.GetRequiredService<SqliteAutomationTaskRepository>());

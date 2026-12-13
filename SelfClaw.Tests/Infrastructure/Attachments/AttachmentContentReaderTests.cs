@@ -2,7 +2,7 @@ using FluentAssertions;
 using Microsoft.Extensions.AI;
 using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Infrastructure.Attachments;

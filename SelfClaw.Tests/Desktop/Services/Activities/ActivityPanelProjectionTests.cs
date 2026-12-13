@@ -7,7 +7,7 @@ using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Desktop.Services.Subagents.Models;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Activities;

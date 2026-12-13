@@ -2,8 +2,9 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 using SelfClaw.Infrastructure.Agents.Direct.Abstractions;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Infrastructure.Attachments;
 
@@ -15,7 +16,7 @@ internal sealed class AttachmentContentReader : IAttachmentContentReader
     public AttachmentContentReader(StoragePaths storagePaths, ILogger<AttachmentContentReader>? logger = null)
     {
         ArgumentNullException.ThrowIfNull(storagePaths);
-        _root = AttachmentPathResolver.ResolveRoot(storagePaths.AppDataDirectory);
+        _root = AttachmentPathRules.ResolveRoot(storagePaths.AppDataDirectory);
         _logger = logger ?? NullLogger<AttachmentContentReader>.Instance;
     }
 
@@ -61,13 +62,13 @@ internal sealed class AttachmentContentReader : IAttachmentContentReader
         CancellationToken cancellationToken)
     {
         // Containment and existence share the writer's rule: a row may only point inside the attachment root.
-        if (!AttachmentPathResolver.TryResolveStoredFile(_root, attachment.StoragePath, out var path))
+        if (!AttachmentPathRules.TryResolveStoredFile(_root, attachment.StoragePath, out var path))
         {
             SkipAttachment(message, attachment, "is outside the attachment root or no longer exists");
             return null;
         }
 
-        if (!AttachmentPathResolver.AllowedMediaTypes.Contains(attachment.MediaType))
+        if (!AttachmentPathRules.AllowedMediaTypes.Contains(attachment.MediaType))
         {
             SkipAttachment(message, attachment, $"carries the unsupported media type '{attachment.MediaType}'");
             return null;
@@ -75,7 +76,7 @@ internal sealed class AttachmentContentReader : IAttachmentContentReader
 
         try
         {
-            if (new FileInfo(path).Length > AttachmentPathResolver.MaximumByteLength)
+            if (new FileInfo(path).Length > AttachmentPathRules.MaximumByteLength)
             {
                 SkipAttachment(message, attachment, "exceeds the single-image byte limit");
                 return null;

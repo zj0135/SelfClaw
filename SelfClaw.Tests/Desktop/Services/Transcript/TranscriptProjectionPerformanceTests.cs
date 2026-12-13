@@ -4,7 +4,7 @@ using FluentAssertions;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using Xunit.Abstractions;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;

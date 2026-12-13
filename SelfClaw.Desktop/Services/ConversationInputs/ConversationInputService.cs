@@ -2,11 +2,11 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Desktop.Services.ConversationInputs;
 
@@ -204,15 +204,15 @@ internal sealed class ConversationInputService : IConversationInputCoordinator
     {
         if (submission.Attachments is not { Count: > 0 } attachments) return (null, null);
         if (attachments.Count > MaximumAttachmentsPerInput) return (null, ConversationInputReason.AttachmentLimitExceeded);
-        var root = AttachmentPathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+        var root = AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory);
         var references = new List<AttachmentReference>(attachments.Count);
         foreach (var attachment in attachments)
         {
             if (attachment.Kind != MessageAttachmentKind.Image
-                || attachment.ByteLength is <= 0 or > AttachmentPathResolver.MaximumByteLength
-                || !AttachmentPathResolver.AllowedMediaTypes.Contains(attachment.MediaType)
-                || !AttachmentPathResolver.TryCreateRelativePath(root, attachment.StoragePath, out var relativePath)
-                || !AttachmentPathResolver.TryResolveExistingFile(root, relativePath, out _))
+                || attachment.ByteLength is <= 0 or > AttachmentPathRules.MaximumByteLength
+                || !AttachmentPathRules.AllowedMediaTypes.Contains(attachment.MediaType)
+                || !AttachmentPathRules.TryCreateRelativePath(root, attachment.StoragePath, out var relativePath)
+                || !AttachmentPathRules.TryResolveExistingFile(root, relativePath, out _))
             {
                 return (null, ConversationInputReason.AttachmentInvalid);
             }

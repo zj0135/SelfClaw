@@ -7,11 +7,11 @@ OpenAI Images 协议（`AiProviderApiFormat.OpenAIImages`）在 SelfClaw 里的�
 
 | 层 | 文件 | 职责 |
 | --- | --- | --- |
-| Core | `Models/ImageGeneration/*`、`Interfaces/ImageGeneration/*` | 纯 DTO 与 4 个方法的契约 |
+| Core | `Models/ImageGeneration/*`、`Interfaces/ImageGeneration/*`、`Storage/GeneratedImagePathRules` | 纯 DTO、4 个方法的契约与产物目录布局/越界规则 |
 | Infrastructure | `ImageGeneration/ImageGenerationService` | 解析 profile → connection → 凭据，建 client，管超时 |
 | Infrastructure | `ImageGeneration/OpenAiImageGenerationClient` | 请求形状、按模型能力裁剪参数、结果映射 |
 | Infrastructure | `ImageGeneration/OpenAiImageModelCapabilities` | 模型 → 可接受参数集的唯一事实来源 |
-| Infrastructure | `ImageGeneration/GeneratedImagePathResolver` | 产物目录布局与虚拟主机 URL |
+| Desktop | `Services/WebView/WebViewMediaAssetUrls` | 产物 WebView 虚拟主机 URL 构造 |
 | Desktop | `Services/ImageGeneration/ImageGenerationBridge` | `image-generation/*` 协议、入参加固、落盘、取消 |
 | Vue | `composables/useImageStudio.js` + `components/image-generation/*` | 工作台 UI，控件由能力驱动 |
 
@@ -107,7 +107,7 @@ SDK 侧用 `new GeneratedImageSize(w, h)` 序列化成 `"WxH"`。
 
 对齐 `AttachmentBridge` 的既有做法，宿主不信任渲染层：
 
-- base64 长度在解码前按 `AttachmentPathResolver.MaximumByteLength`（10 MB）预检；
+- base64 长度在解码前按 `AttachmentPathRules.MaximumByteLength`（10 MB）预检；
 - `Convert.FromBase64String` 的 `FormatException` 转成中文提示；
 - `prompt` 上限**按所选模型能力动态取值**（GPT Image 32000 / 网关 1000），不再是固定 4000；
   超限提示里带具体上限数字；

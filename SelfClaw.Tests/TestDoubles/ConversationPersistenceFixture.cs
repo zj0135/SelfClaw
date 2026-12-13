@@ -1,12 +1,12 @@
 using System.Text.Json;
 using FluentAssertions;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Core.Storage;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Extensions.Skills;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Tests.TestDoubles;
 
@@ -87,12 +87,12 @@ internal sealed class ConversationPersistenceFixture : IDisposable
     internal async Task<AttachmentReference> StoreImageAsync(Guid conversationId)
     {
         var attachmentId = Guid.NewGuid();
-        var root = AttachmentPathResolver.ResolveRoot(Paths.AppDataDirectory);
-        var relativePath = AttachmentPathResolver.CreateRelativePath(conversationId, attachmentId,
-            AttachmentPathResolver.PngMediaType);
-        Directory.CreateDirectory(AttachmentPathResolver.ResolveConversationDirectory(root, conversationId));
+        var root = AttachmentPathRules.ResolveRoot(Paths.AppDataDirectory);
+        var relativePath = AttachmentPathRules.CreateRelativePath(conversationId, attachmentId,
+            AttachmentPathRules.PngMediaType);
+        Directory.CreateDirectory(AttachmentPathRules.ResolveConversationDirectory(root, conversationId));
         await File.WriteAllBytesAsync(Path.Combine(root, relativePath), PngBytes);
-        return new AttachmentReference(attachmentId, "photo.png", AttachmentPathResolver.PngMediaType,
+        return new AttachmentReference(attachmentId, "photo.png", AttachmentPathRules.PngMediaType,
             PngBytes.Length, relativePath);
     }
 
@@ -144,12 +144,12 @@ internal sealed class ConversationPersistenceFixture : IDisposable
     private IReadOnlyList<MessageAttachmentRecord>? MapAttachments(IReadOnlyList<AttachmentReference>? references, Guid messageId)
     {
         if (references is not { Count: > 0 }) return null;
-        var root = AttachmentPathResolver.ResolveRoot(Paths.AppDataDirectory);
+        var root = AttachmentPathRules.ResolveRoot(Paths.AppDataDirectory);
         var records = new List<MessageAttachmentRecord>(references.Count);
         foreach (var reference in references)
         {
-            if (!AttachmentPathResolver.TryResolveExistingFile(root, reference.RelativePath, out var fullPath)) continue;
-            records.Add(AttachmentPathResolver.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
+            if (!AttachmentPathRules.TryResolveExistingFile(root, reference.RelativePath, out var fullPath)) continue;
+            records.Add(AttachmentPathRules.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
         }
 
         return records.Count == 0 ? null : records;

@@ -2,13 +2,14 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Attachments;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Infrastructure.Attachments;
@@ -31,7 +32,7 @@ public sealed class AttachmentStoreTests : IDisposable
         _rootPath = Path.Combine(Path.GetTempPath(), "SelfClawTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_rootPath);
         _storagePaths = StoragePathDefaults.Create(_rootPath, Path.Combine(_rootPath, "selfclaw.db"), Path.Combine(_rootPath, "secrets"));
-        _attachmentsRoot = AttachmentPathResolver.ResolveRoot(_rootPath);
+        _attachmentsRoot = AttachmentPathRules.ResolveRoot(_rootPath);
         _store = new AttachmentStore(_storagePaths);
     }
 
@@ -49,7 +50,7 @@ public sealed class AttachmentStoreTests : IDisposable
         record.ByteLength.Should().Be(PngBytes.Length);
         record.Id.Should().NotBeEmpty();
         record.StoragePath.Should().Be(Path.Combine(
-            AttachmentPathResolver.ResolveConversationDirectory(_attachmentsRoot, conversationId),
+            AttachmentPathRules.ResolveConversationDirectory(_attachmentsRoot, conversationId),
             record.Id.ToString("D") + ".png"));
         File.ReadAllBytes(record.StoragePath).Should().Equal(PngBytes);
     }
@@ -86,7 +87,7 @@ public sealed class AttachmentStoreTests : IDisposable
         var act = () => _store.IngestAsync(conversationId, new MemoryStream(textBytes), "fake.png", "image/png");
 
         await act.Should().ThrowAsync<ArgumentException>();
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_attachmentsRoot, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_attachmentsRoot, conversationId);
         if (Directory.Exists(directory))
         {
             Directory.EnumerateFiles(directory).Should().BeEmpty();
@@ -111,7 +112,7 @@ public sealed class AttachmentStoreTests : IDisposable
         var record = await _store.IngestAsync(conversationId, new MemoryStream(PngBytes), "photo.png", "image/png");
         var relativePath = $"{conversationId:D}/{record.Id:D}.png";
 
-        var resolved = AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, relativePath, out var fullPath);
+        var resolved = AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, relativePath, out var fullPath);
 
         resolved.Should().BeTrue();
         fullPath.Should().Be(Path.GetFullPath(record.StoragePath));
@@ -127,7 +128,7 @@ public sealed class AttachmentStoreTests : IDisposable
         File.WriteAllBytes(Path.Combine(_rootPath, "escape.png"), PngBytes);
         var candidate = relativePath.Replace("{conversationId}", conversationId.ToString("D"), StringComparison.Ordinal);
 
-        var resolved = AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, candidate, out var fullPath);
+        var resolved = AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, candidate, out var fullPath);
 
         resolved.Should().BeFalse();
         fullPath.Should().BeEmpty();
@@ -139,7 +140,7 @@ public sealed class AttachmentStoreTests : IDisposable
         var absoluteFile = Path.Combine(_rootPath, "escape.png");
         File.WriteAllBytes(absoluteFile, PngBytes);
 
-        var resolved = AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, absoluteFile, out _);
+        var resolved = AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, absoluteFile, out _);
 
         resolved.Should().BeFalse();
     }
@@ -163,7 +164,7 @@ public sealed class AttachmentStoreTests : IDisposable
     {
         var conversationId = Guid.NewGuid();
         var record = await _store.IngestAsync(conversationId, new MemoryStream(PngBytes), "photo.png", "image/png");
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_attachmentsRoot, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_attachmentsRoot, conversationId);
 
         await _store.DeleteConversationAsync(conversationId);
         await _store.DeleteConversationAsync(conversationId);
@@ -251,7 +252,7 @@ public sealed class AttachmentStoreTests : IDisposable
 
     private string CreateConversationDirectory(Guid conversationId, string fileName, DateTimeOffset writeTimeUtc)
     {
-        var directory = AttachmentPathResolver.ResolveConversationDirectory(_attachmentsRoot, conversationId);
+        var directory = AttachmentPathRules.ResolveConversationDirectory(_attachmentsRoot, conversationId);
         Directory.CreateDirectory(directory);
         var path = Path.Combine(directory, fileName);
         File.WriteAllBytes(path, PngBytes);

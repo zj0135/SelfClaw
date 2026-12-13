@@ -1,7 +1,7 @@
 ﻿using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;

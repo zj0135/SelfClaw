@@ -11,9 +11,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.ImageGeneration;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
+using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.ImageGeneration;
 
@@ -33,7 +33,7 @@ internal sealed class ImageGenerationBridge
     // Base64 spends four characters per three bytes; the ceiling is checked before decoding so an
     // oversized paste is refused before its decoded buffer is allocated. Shares the attachment limit
     // instead of inventing a second one.
-    private const int MaximumBase64Length = (AttachmentPathResolver.MaximumByteLength + 2) / 3 * 4;
+    private const int MaximumBase64Length = (AttachmentPathRules.MaximumByteLength + 2) / 3 * 4;
 
     private readonly IImageGenerationService _imageService;
     private readonly IAiProviderSettingsService _providerSettingsService;
@@ -280,7 +280,7 @@ internal sealed class ImageGenerationBridge
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var root = GeneratedImagePathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+        var root = GeneratedImagePathRules.ResolveRoot(_storagePaths.AppDataDirectory);
         PruneExpiredDays(root, now);
 
         var images = new List<object>(result.Images.Count);
@@ -291,8 +291,8 @@ internal sealed class ImageGenerationBridge
 
             if (item.ImageBytes is { IsEmpty: false } bytes)
             {
-                var relativePath = GeneratedImagePathResolver.CreateRelativePath(now, id, DetectExtension(bytes.Span));
-                var fullPath = GeneratedImagePathResolver.ResolveFullPath(root, relativePath);
+                var relativePath = GeneratedImagePathRules.CreateRelativePath(now, id, DetectExtension(bytes.Span));
+                var fullPath = GeneratedImagePathRules.ResolveFullPath(root, relativePath);
                 var directory = Path.GetDirectoryName(fullPath);
                 if (!string.IsNullOrEmpty(directory))
                 {
@@ -300,7 +300,7 @@ internal sealed class ImageGenerationBridge
                 }
 
                 await File.WriteAllBytesAsync(fullPath, bytes, cancellationToken).ConfigureAwait(false);
-                url = GeneratedImagePathResolver.CreateSourceUrl(relativePath);
+                url = WebViewMediaAssetUrls.CreateGeneratedImageSourceUrl(relativePath);
             }
             else if (item.ImageUri is { } imageUri)
             {
@@ -337,7 +337,7 @@ internal sealed class ImageGenerationBridge
             foreach (var directory in Directory.EnumerateDirectories(root))
             {
                 var name = Path.GetFileName(directory);
-                if (!DateTime.TryParseExact(name, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
+                if (!DateTime.TryParseExact(name, GeneratedImagePathRules.DayBucketFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
                     || day >= cutoff)
                 {
                     continue;

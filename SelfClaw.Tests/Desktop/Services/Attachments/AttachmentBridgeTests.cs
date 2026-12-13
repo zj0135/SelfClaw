@@ -2,13 +2,14 @@ using System.Text.Json;
 using System.Windows.Threading;
 using FluentAssertions;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Attachments;
 using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Attachments;
@@ -34,7 +35,7 @@ public sealed class AttachmentBridgeTests : IDisposable
             _rootPath,
             Path.Combine(_rootPath, "selfclaw.db"),
             Path.Combine(_rootPath, "secrets"));
-        _attachmentsRoot = AttachmentPathResolver.ResolveRoot(_rootPath);
+        _attachmentsRoot = AttachmentPathRules.ResolveRoot(_rootPath);
         _store = new AttachmentStore(_storagePaths);
         _picker = new FakeImageFilePicker();
         _channel.Attach(_postedJson.Add);
@@ -88,9 +89,9 @@ public sealed class AttachmentBridgeTests : IDisposable
             attachments[1].GetProperty("mediaType").GetString().Should().Be("image/jpeg");
             attachments[1].GetProperty("previewUrl").GetString().Should()
                 .Be($"https://attachments.selfclaw.local/{conversationId:D}/{jpegId}.jpg");
-            AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{pngId}.png", out _)
+            AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{pngId}.png", out _)
                 .Should().BeTrue();
-            AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{jpegId}.jpg", out _)
+            AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{jpegId}.jpg", out _)
                 .Should().BeTrue();
         });
 
@@ -154,7 +155,7 @@ public sealed class AttachmentBridgeTests : IDisposable
             attachment.GetProperty("fileName").GetString().Should().Be("pasted.png");
             attachment.GetProperty("byteLength").GetInt64().Should().Be(PngBytes.Length);
             var attachmentId = attachment.GetProperty("attachmentId").GetString();
-            AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{attachmentId}.png", out var fullPath)
+            AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, $"{conversationId:D}/{attachmentId}.png", out var fullPath)
                 .Should().BeTrue();
             File.ReadAllBytes(fullPath).Should().Equal(PngBytes);
         });
@@ -180,7 +181,7 @@ public sealed class AttachmentBridgeTests : IDisposable
             var response = Response("paste-2");
             response.GetProperty("ok").GetBoolean().Should().BeFalse();
             response.GetProperty("error").GetString().Should().NotBeNullOrEmpty();
-            var directory = AttachmentPathResolver.ResolveConversationDirectory(_attachmentsRoot, conversationId);
+            var directory = AttachmentPathRules.ResolveConversationDirectory(_attachmentsRoot, conversationId);
             if (Directory.Exists(directory))
             {
                 Directory.EnumerateFiles(directory).Should().BeEmpty();
@@ -232,7 +233,7 @@ public sealed class AttachmentBridgeTests : IDisposable
                 conversationId = conversationId.ToString("D"),
                 attachmentId
             });
-            AttachmentPathResolver.TryResolveExistingFile(_attachmentsRoot, relativePath, out _).Should().BeFalse();
+            AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, relativePath, out _).Should().BeFalse();
             Response("discard-1").GetProperty("ok").GetBoolean().Should().BeTrue();
 
             await HandleAsync(bridge, "attachments/discard", new
@@ -278,7 +279,7 @@ public sealed class AttachmentBridgeTests : IDisposable
 
             var projected = new TranscriptMessageProjector(_storagePaths).Build(message, turn, []);
 
-            AttachmentPathResolver.TryCreateSourceUrl(_attachmentsRoot, record.StoragePath, out var bridgeUrl).Should().BeTrue();
+            WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentsRoot, record.StoragePath, out var bridgeUrl).Should().BeTrue();
             projected.Attachments.Should().ContainSingle().Which.SourceUrl.Should()
                 .Be(bridgeUrl)
                 .And.Be($"https://attachments.selfclaw.local/{conversationId:D}/{record.Id:D}.png");

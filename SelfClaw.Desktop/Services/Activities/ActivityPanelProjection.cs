@@ -5,7 +5,7 @@ using SelfClaw.Desktop.Services.Subagents.Models;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Desktop.Services.Activities;
 

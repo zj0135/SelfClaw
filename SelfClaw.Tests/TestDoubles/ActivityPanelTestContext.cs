@@ -3,7 +3,7 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.TestDoubles;
 

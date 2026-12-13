@@ -3,10 +3,10 @@ using System.Text.Json;
 using System.Windows.Threading;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Desktop.Services.Attachments;
 
@@ -21,7 +21,7 @@ internal sealed class AttachmentBridge
     private const string OperationPrefix = "attachments/";
     // Base64 spends four characters per three bytes; the ceiling is checked before decoding so an
     // oversized paste is refused before its decoded buffer is allocated.
-    private const int MaximumBase64Length = (AttachmentPathResolver.MaximumByteLength + 2) / 3 * 4;
+    private const int MaximumBase64Length = (AttachmentPathRules.MaximumByteLength + 2) / 3 * 4;
 
     private readonly IAttachmentStore _attachments;
     private readonly IImageFilePicker _picker;
@@ -44,7 +44,7 @@ internal sealed class AttachmentBridge
         _attachments = attachments;
         _picker = picker;
         _channel = channel;
-        _attachmentsRoot = AttachmentPathResolver.ResolveRoot(storagePaths.AppDataDirectory);
+        _attachmentsRoot = AttachmentPathRules.ResolveRoot(storagePaths.AppDataDirectory);
         _dispatcher = dispatcher;
     }
 
@@ -147,7 +147,7 @@ internal sealed class AttachmentBridge
             ?? throw new ArgumentException("缺少图片数据，请重新添加。");
         if (dataBase64.Length > MaximumBase64Length)
         {
-            throw new ArgumentException($"单张图片不能超过 {AttachmentPathResolver.MaximumByteLength / (1024 * 1024)} MB。");
+            throw new ArgumentException($"单张图片不能超过 {AttachmentPathRules.MaximumByteLength / (1024 * 1024)} MB。");
         }
 
         byte[] bytes;
@@ -182,7 +182,7 @@ internal sealed class AttachmentBridge
 
     private object ToResponse(MessageAttachmentRecord record)
     {
-        AttachmentPathResolver.TryCreateSourceUrl(_attachmentsRoot, record.StoragePath, out var previewUrl);
+        WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentsRoot, record.StoragePath, out var previewUrl);
         return new
         {
             attachmentId = record.Id.ToString("D"),
@@ -205,7 +205,7 @@ internal sealed class AttachmentBridge
     }
 
     private static string ResolveMediaType(string fileName)
-        => AttachmentPathResolver.TryResolveMediaType(fileName, out var mediaType)
+        => AttachmentPathRules.TryResolveMediaType(fileName, out var mediaType)
             ? mediaType
             : throw new ArgumentException("图片格式不受支持：只能添加 PNG、JPEG、WebP 或 GIF 图片。");
 

@@ -2,10 +2,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Desktop.Services.ConversationInputs;
 
@@ -303,18 +303,18 @@ internal sealed class ConversationInputDispatcher : BackgroundService
         IReadOnlyList<AttachmentReference>? references, Guid messageId)
     {
         if (references is not { Count: > 0 }) return null;
-        var root = AttachmentPathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+        var root = AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory);
         var records = new List<MessageAttachmentRecord>(references.Count);
         foreach (var reference in references)
         {
-            if (!AttachmentPathResolver.TryResolveExistingFile(root, reference.RelativePath, out var fullPath))
+            if (!AttachmentPathRules.TryResolveExistingFile(root, reference.RelativePath, out var fullPath))
             {
                 _logger.LogWarning("Skipping missing attachment {AttachmentId} of message {MessageId}.",
                     reference.AttachmentId, messageId);
                 continue;
             }
 
-            records.Add(AttachmentPathResolver.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
+            records.Add(AttachmentPathRules.CreateRecord(reference, fullPath, messageId, DateTimeOffset.UtcNow));
         }
 
         return records.Count == 0 ? null : records;

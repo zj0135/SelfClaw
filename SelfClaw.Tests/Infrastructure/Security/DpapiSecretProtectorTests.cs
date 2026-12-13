@@ -1,5 +1,5 @@
 using FluentAssertions;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Infrastructure.Security;
 
 namespace SelfClaw.Tests.Infrastructure.Security;

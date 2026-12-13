@@ -1,6 +1,6 @@
 import { readonly, ref, watch } from 'vue';
 
-// 与宿主 AttachmentPathResolver 同值的前端预检：宿主校验是权威，这里只为在用户操作时
+// 与宿主 AttachmentPathRules 同值的前端预检：宿主校验是权威，这里只为在用户操作时
 // 立刻给出中文提示，绝不代替准入判定。
 export const MaxAttachmentsPerInput = 6;
 export const MaxAttachmentByteLength = 10 * 1024 * 1024;

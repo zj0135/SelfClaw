@@ -1,5 +1,6 @@
 using System.Globalization;
 using NCrontab;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 
@@ -10,7 +11,7 @@ namespace SelfClaw.Infrastructure.Automation;
 /// and therefore owns the DST rules: a local time that does not exist is skipped, and a repeated local
 /// time is emitted once (the first, pre-transition instant).
 /// </summary>
-public sealed class AutomationScheduleCalculator
+public sealed class AutomationScheduleCalculator : IAutomationScheduleCalculator
 {
     private const int MaxProjectionSearchIterations = 100_000;
     private readonly TimeZoneInfo _timeZone;
@@ -21,7 +22,7 @@ public sealed class AutomationScheduleCalculator
         _timeZone = timeZone;
     }
 
-    public static AutomationMissedRunDisposition ClassifyMissed(DateTimeOffset lastDueUtc, DateTimeOffset nowUtc)
+    public AutomationMissedRunDisposition ClassifyMissed(DateTimeOffset lastDueUtc, DateTimeOffset nowUtc)
         => nowUtc - lastDueUtc <= AutomationDefaults.MissedRunGrace
             ? AutomationMissedRunDisposition.CatchUp
             : AutomationMissedRunDisposition.Stale;

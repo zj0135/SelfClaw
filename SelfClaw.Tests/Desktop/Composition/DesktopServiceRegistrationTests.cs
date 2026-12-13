@@ -11,7 +11,7 @@ using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions.Skills;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Composition;

@@ -1,11 +1,9 @@
-using SelfClaw.Core.Interfaces;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;
-using SelfClaw.Desktop.Services.AiProviders;
-using SelfClaw.Infrastructure.AiProviders.Abstractions;
-using SelfClaw.Infrastructure.AiProviders.Models;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Desktop.Services.AiProviders;
 
 namespace SelfClaw.Tests.Desktop.Services.AiProviders;
 

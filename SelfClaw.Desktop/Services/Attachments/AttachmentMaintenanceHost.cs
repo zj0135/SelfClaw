@@ -2,8 +2,8 @@ using System.IO;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Infrastructure.Attachments;
-using SelfClaw.Infrastructure.Options;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 
 namespace SelfClaw.Desktop.Services.Attachments;
 
@@ -48,7 +48,7 @@ internal sealed class AttachmentMaintenanceHost : BackgroundService
 
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
-        var root = AttachmentPathResolver.ResolveRoot(_storagePaths.AppDataDirectory);
+        var root = AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory);
         if (!Directory.Exists(root))
         {
             return;
