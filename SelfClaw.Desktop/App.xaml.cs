@@ -7,7 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Desktop.Composition;
-using SelfClaw.Desktop.Pet;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Network;
 using SelfClaw.Desktop.Services.Notifications;
@@ -137,9 +136,6 @@ public sealed partial class App : System.Windows.Application
             mainWindow.Show();
             RegisterSingleInstanceActivation();
             await mainWindow.InitializeAsync();
-
-            // 主窗口已被显式设为 Application.MainWindow,此后再显示 PetWindow 不会篡夺 MainWindow(见 §7.2)。
-            await _host.Services.GetRequiredService<PetHost>().InitializeAsync();
         }
         catch (OperationCanceledException)
         {
@@ -221,8 +217,7 @@ public sealed partial class App : System.Windows.Application
             services.GetRequiredService<DesktopUserQuestionHandler>().DismissAll();
             await Task.WhenAll(routing, _host.StopAsync(cancellationToken),
                 services.GetRequiredService<TerminalHostController>().DisposeAsync().AsTask(),
-                services.GetRequiredService<ConversationRunCoordinator>().StopAsync(cancellationToken),
-                services.GetRequiredService<PetHost>().StopAsync(cancellationToken));
+                services.GetRequiredService<ConversationRunCoordinator>().StopAsync(cancellationToken));
         }
         else await _host.StopAsync(cancellationToken);
         if (_host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync();

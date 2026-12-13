@@ -279,6 +279,11 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 
 单次运行保持唯一所有权；动态工具源/租约按实际需求补充，不引入持久化引擎或跨回合队列服务。持续验证第三方自有 IChatClient 可接入，不引用 LlmProvider。
 
+### 阶段 C0：宿主侧分层解耦（前置，见 [宿主架构解耦与分层重构设计](host-modularization-design.md)）
+
+- 在不改变 Direct / CLI / Provider 业务行为的前提下，先完成宿主侧五层拆分：`SelfClaw.Platform.Windows`（剥离 `Infrastructure` 与 `Desktop` 中的 Windows 专属能力，`Infrastructure` 降回纯 `net10.0`）→ `SelfClaw.Application`（收拢应用编排、队列、子代理、自动化、生图工作台等）→ `SelfClaw.Presentation`（拆分并独立强类型 ViewModel 与不可变呈现契约）→ 极薄 `SelfClaw.Desktop`（WPF + WebView2 壳与薄 Bridge）。
+- 阶段 C0 完成后再推进下述内核接入阶段（阶段 D 与阶段 C，顺序按宿主分层设计文档执行，均需独立验证与审批）。
+
 ### 阶段 C：接入 SelfClaw 适配层
 
 - 把模型配置/凭据、能力选择、附件、历史、任务策略映射到独立 API。

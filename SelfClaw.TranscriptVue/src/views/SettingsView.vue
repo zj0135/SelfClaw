@@ -7,7 +7,6 @@ import {
 	Code2,
 	Bot,
 	Puzzle,
-	PawPrint,
 	ChartColumn,
 	ArrowUpRight,
 } from 'lucide-vue-next';
@@ -39,7 +38,6 @@ const navGroups = [
 		en: 'EXTENSIONS',
 		items: [
 			{ id: 'plugins', label: '插件', en: 'PLUGINS', icon: Puzzle },
-			{ id: 'pet', label: '宠物', en: 'COMPANION', icon: PawPrint },
 		],
 	},
 	{
@@ -66,7 +64,6 @@ const componentMap = markRaw({
 	'coding-assistant': defineAsyncComponent(() => import('../components/settings/programming/ProgrammingAssistant.vue')),
 	agents: defineAsyncComponent(() => import('../components/settings/agents/AgentSettingsPanel.vue')),
 	plugins: defineAsyncComponent(() => import('../components/settings/extensions/ExtensionSettingsPanel.vue')),
-	pet: defineAsyncComponent(() => import('../components/settings/Pet.vue')),
 	about: defineAsyncComponent(() => import('../components/settings/About.vue')),
 });
 

@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Animation;
 using SelfClaw.Desktop.Services.Windowing;
 using Forms = System.Windows.Forms;
 
@@ -12,13 +11,9 @@ namespace SelfClaw.Desktop.Services.SystemTray;
 
 internal sealed partial class TrayMenuWindow : Window
 {
-    private bool _isPetVisible;
-    private bool _isDark;
     private Brush _hoverBrush = new SolidColorBrush(Color.FromArgb(0x0E, 0x00, 0x00, 0x00));
     private Brush _exitHoverBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xEF, 0x44, 0x44));
     private Brush _exitHoverTextBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26));
-    private Brush _switchInactiveBrush = new SolidColorBrush(Color.FromRgb(0xC7, 0xC7, 0xCC));
-    private Brush _switchActiveBrush = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB));
     private Brush _normalTextBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x37));
 
     public TrayMenuWindow()
@@ -27,33 +22,11 @@ internal sealed partial class TrayMenuWindow : Window
         ApplyPlatformCorners();
     }
 
-    public event Func<Task>? TogglePetRequested;
     public event Func<Task>? OpenMainWindowRequested;
     public event Action? ExitRequested;
 
-    public void UpdatePetState(bool isVisible, bool animate = false)
-    {
-        _isPetVisible = isVisible;
-        double targetX = isVisible ? 16 : 0;
-        SwitchTrack.Background = isVisible ? _switchActiveBrush : _switchInactiveBrush;
-
-        if (animate)
-        {
-            var animation = new DoubleAnimation(targetX, TimeSpan.FromMilliseconds(150))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
-            };
-            ThumbTransform.BeginAnimation(TranslateTransform.XProperty, animation);
-            return;
-        }
-
-        ThumbTransform.BeginAnimation(TranslateTransform.XProperty, null);
-        ThumbTransform.X = targetX;
-    }
-
     public void ApplyTheme(bool isDark)
     {
-        _isDark = isDark;
         if (isDark)
         {
             CardBorder.Background = new SolidColorBrush(Color.FromRgb(0x20, 0x21, 0x24));
@@ -62,8 +35,6 @@ internal sealed partial class TrayMenuWindow : Window
             _hoverBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
             _exitHoverBrush = new SolidColorBrush(Color.FromArgb(0x28, 0xEF, 0x44, 0x44));
             _exitHoverTextBrush = new SolidColorBrush(Color.FromRgb(0xF8, 0x71, 0x71));
-            _switchInactiveBrush = new SolidColorBrush(Color.FromRgb(0x4B, 0x55, 0x63));
-            _switchActiveBrush = new SolidColorBrush(Color.FromRgb(0x3B, 0x82, 0xF6));
         }
         else
         {
@@ -73,17 +44,12 @@ internal sealed partial class TrayMenuWindow : Window
             _hoverBrush = new SolidColorBrush(Color.FromArgb(0x0E, 0x00, 0x00, 0x00));
             _exitHoverBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xEF, 0x44, 0x44));
             _exitHoverTextBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26));
-            _switchInactiveBrush = new SolidColorBrush(Color.FromRgb(0xC7, 0xC7, 0xCC));
-            _switchActiveBrush = new SolidColorBrush(Color.FromRgb(0x25, 0x63, 0xEB));
         }
 
-        PetIcon.Stroke = _normalTextBrush;
-        PetText.Foreground = _normalTextBrush;
         OpenWindowIcon.Stroke = _normalTextBrush;
         OpenWindowText.Foreground = _normalTextBrush;
         ExitIcon.Stroke = _normalTextBrush;
         ExitText.Foreground = _normalTextBrush;
-        SwitchTrack.Background = _isPetVisible ? _switchActiveBrush : _switchInactiveBrush;
     }
 
     public void ShowAtCursor()
@@ -105,7 +71,7 @@ internal sealed partial class TrayMenuWindow : Window
 
         UpdateLayout();
         double width = ActualWidth > 0 ? ActualWidth : 260;
-        double height = ActualHeight > 0 ? ActualHeight : 106;
+        double height = ActualHeight > 0 ? ActualHeight : 66;
 
         double targetX = cursorX - (width / 2);
         double targetY = cursorY - height - 4;
@@ -171,15 +137,6 @@ internal sealed partial class TrayMenuWindow : Window
         ExitText.Foreground = _normalTextBrush;
     }
 
-    private async void OnPetRowClick(object sender, MouseButtonEventArgs e)
-    {
-        UpdatePetState(!_isPetVisible, animate: true);
-        if (TogglePetRequested is not null)
-        {
-            await TogglePetRequested.Invoke();
-        }
-    }
-
     private async void OnOpenWindowClick(object sender, MouseButtonEventArgs e)
     {
         Hide();
@@ -200,7 +157,6 @@ internal sealed partial class TrayMenuWindow : Window
         if (!WindowDwmAttributes.IsWindows11OrGreater)
         {
             CardBorder.CornerRadius = new CornerRadius(0);
-            PetRow.CornerRadius = new CornerRadius(0);
             OpenWindowBtn.CornerRadius = new CornerRadius(0);
             ExitBtn.CornerRadius = new CornerRadius(0);
         }

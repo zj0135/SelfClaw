@@ -7,8 +7,6 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Microsoft.Web.WebView2.Core;
-using SelfClaw.Desktop.Pet;
-using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
@@ -41,24 +39,20 @@ public sealed partial class MainWindow : Window
 
     private readonly MainWindowViewModel _viewModel;
     private readonly StoragePaths _storagePaths;
-    private readonly PetActivityPresenter _petActivityPresenter;
     private readonly WebViewHostChannel _webViewHostChannel;
     private readonly WebViewMessageRouter _webViewMessageRouter;
     private readonly TerminalHostController _terminalHostController;
     private readonly AppearanceSettingsService _appearanceSettingsService;
-    private readonly DesktopConversationActivationService _activation;
     private readonly ILogger<MainWindow> _logger;
     private Task? _initializationTask;
 
     internal MainWindow(
         MainWindowViewModel viewModel,
-        PetActivityPresenter petActivityPresenter,
         WebViewHostChannel webViewHostChannel,
         WebViewMessageRouter webViewMessageRouter,
         TerminalHostController terminalHostController,
         AppearanceSettingsService appearanceSettingsService,
         StoragePaths storagePaths,
-        DesktopConversationActivationService activation,
         ILogger<MainWindow> logger)
     {
         InitializeComponent();
@@ -66,9 +60,7 @@ public sealed partial class MainWindow : Window
         _viewModel = viewModel;
         _appearanceSettingsService = appearanceSettingsService;
         _storagePaths = storagePaths;
-        _activation = activation;
         _logger = logger;
-        _petActivityPresenter = petActivityPresenter;
         _webViewHostChannel = webViewHostChannel;
         _webViewMessageRouter = webViewMessageRouter;
         _terminalHostController = terminalHostController;
@@ -81,7 +73,6 @@ public sealed partial class MainWindow : Window
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         TranscriptView.NavigationCompleted += OnTranscriptNavigationCompleted;
         TranscriptView.NavigationStarting += OnTranscriptNavigationStarting;
-        _petActivityPresenter.ConversationActivationRequested += OnPetConversationActivationRequested;
     }
 
     private void ApplyAdaptiveStartupSize()
@@ -118,7 +109,6 @@ public sealed partial class MainWindow : Window
         StateChanged -= OnWindowStateChanged;
         TranscriptView.NavigationCompleted -= OnTranscriptNavigationCompleted;
         TranscriptView.NavigationStarting -= OnTranscriptNavigationStarting;
-        _petActivityPresenter.ConversationActivationRequested -= OnPetConversationActivationRequested;
 
         if (TranscriptView.CoreWebView2 is not null)
         {
@@ -427,9 +417,6 @@ public sealed partial class MainWindow : Window
                 throw new ArgumentOutOfRangeException(nameof(command), command.Kind, "Unsupported WebView host command.");
         }
     }
-
-    private async void OnPetConversationActivationRequested(object? sender, Guid conversationId)
-        => await _activation.ActivateAsync(conversationId);
 
     private void FocusTranscriptView()
     {

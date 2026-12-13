@@ -14,7 +14,6 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Pet;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.Activities;
@@ -173,16 +172,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<AgentSettingsBridge>();
         services.AddSingleton<AutomationBridge>();
         services.AddSingleton<UsageStatisticsBridge>();
-        services.AddSingleton<PetPackageCatalog>();
-        services.AddSingleton<PetActivityPresenter>();
-        services.AddSingleton<IPetSettingsRepository, DesktopPetSettingsRepository>();
-        services.AddSingleton<IPetWindowAdapter, WpfPetWindowAdapter>();
-        services.AddSingleton<PetHost>(services => new PetHost(
-            services.GetRequiredService<IPetSettingsRepository>(),
-            services.GetRequiredService<IPetWindowAdapter>(),
-            services.GetRequiredService<PetPackageCatalog>(),
-            services.GetRequiredService<ILogger<PetHost>>()));
-        services.AddSingleton<PetSettingsBridge>();
         services.AddSingleton<SystemTrayService>();
         services.AddSingleton(services => new MainWindowViewModel(
             services.GetRequiredService<IConversationRepository>(),
@@ -221,7 +210,6 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<DirectCompressionSettingsBridge>(),
             services.GetRequiredService<WorkspaceToolsSettingsBridge>(),
             services.GetRequiredService<NetworkProxySettingsBridge>(),
-            services.GetRequiredService<PetSettingsBridge>(),
             services.GetRequiredService<WorkspaceSelectionBridge>(),
             services.GetRequiredService<TerminalHostController>(),
             services.GetRequiredService<MainWindowViewModel>(),
@@ -240,13 +228,11 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<ILogger<WebViewMessageRouter>>()));
         services.AddSingleton(services => new MainWindow(
             services.GetRequiredService<MainWindowViewModel>(),
-            services.GetRequiredService<PetActivityPresenter>(),
             services.GetRequiredService<WebViewHostChannel>(),
             services.GetRequiredService<WebViewMessageRouter>(),
             services.GetRequiredService<TerminalHostController>(),
             services.GetRequiredService<AppearanceSettingsService>(),
             services.GetRequiredService<StoragePaths>(),
-            services.GetRequiredService<DesktopConversationActivationService>(),
             services.GetRequiredService<ILogger<MainWindow>>()));
     }
 

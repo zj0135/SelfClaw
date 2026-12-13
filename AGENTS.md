@@ -13,7 +13,7 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 ```
 
 - TranscriptVue：开发 `cd SelfClaw.TranscriptVue && npm install && npm run dev`，测试 `npm test` / `npm run test:e2e`。
-- 发布（WPF 单文件自包含）：`dotnet publish SelfClaw.Desktop/SelfClaw.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true`。交付时必须**整个 publish 文件夹**一起发（exe + `Assets/` + `runtimes/`），只拷 exe 会让 agent 的 `search_text` / `glob_files` 报 "bundled ripgrep binary ('rg.exe') was not found"，宠物 WebP 解码同样失败；`runtimes/win-x64/native/*` 靠 csproj 的 `ExcludeFromSingleFile` 才不被塞进 bundle。
+- 发布（WPF 单文件自包含）：`dotnet publish SelfClaw.Desktop/SelfClaw.Desktop.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true`。交付时必须**整个 publish 文件夹**一起发（exe + `Assets/` + `runtimes/`），只拷 exe 会让 agent 的 `search_text` / `glob_files` 报 "bundled ripgrep binary ('rg.exe') was not found"；`runtimes/win-x64/native/*` 靠 csproj 的 `ExcludeFromSingleFile` 才不被塞进 bundle。
 - WPF/WebView2 与进程恢复测试需 `SELFCLAW_DESKTOP_SMOKE=1`；合成 live-provider 冒烟需 `SELFCLAW_PROVIDER_SMOKE=1` 且启用一个具备推理能力的模型。
 
 ## 不变量与陷阱
@@ -63,12 +63,14 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 - **Legacy provider profiles**（`ProviderProfile`、`IProfileRepository`、`profiles` 表、`ChatTurnRequest.Profile/ApiKey`）：已删除；Direct 只用 `ModelProfileId`。
 - **Queue / Steer 开关**（`ConversationInputFeatureSwitch`、`SELFCLAW_QUEUE_ENABLED` / `SELFCLAW_STEER_ENABLED`）：已删除，队列与 steer 始终开启；不要再引入默认关闭开关、`queue-disabled` / `steer-not-enabled` / `pending-inputs` 分支或宿主「未启用」文案，暂停只由每会话队列状态表达。设计要求见 `docs/direct-message-input-design.md` §11。
 - **附件（旧「输入入口一律拒绝」已废）**：图片附件已接入 Direct 交互式输入（见 `docs/input-attachment-design.md`）：仅图片、仅 Direct、单文件 10 MiB、每条最多 6 张、需要模型声明多模态；CLI 与子代理不支持。`attachments-unsupported` 仅作为历史 reason 保留，不要再把它当输入入口的拒绝原因。
-- **设置页**：AI 提供商 / 模型管理 / 编程助手 / 代理助手 / 插件 / 宠物 / 上下文压缩已接宿主；自动化已接宿主（`AutomationView` + `AutomationBridge`，含删除/清空历史与体积显示）；图像生成已接宿主（`ImageGenerationView` + `ImageGenerationBridge`，OpenAI Images 协议，见 `docs/image-generation-design.md`）；其余页面（翻译等）仍是前端 mock。
+- **设置页**：AI 提供商 / 模型管理 / 编程助手 / 代理助手 / 插件 / 上下文压缩已接宿主；自动化已接宿主（`AutomationView` + `AutomationBridge`，含删除/清空历史与体积显示）；图像生成已接宿主（`ImageGenerationView` + `ImageGenerationBridge`，OpenAI Images 协议，见 `docs/image-generation-design.md`）；其余页面（翻译等）仍是前端 mock。
+- **桌面宠物（Pet）**：已完全删除（含 `SelfClaw.Desktop/Pet/`、`libwebp.dll`/`libsharpyuv.dll`、托盘开关、Vue 宠物页与资源）。
 - **`image_tool_results` 模型选项**：`read_file` 读图曾有一个模型级逃生开关，现**已删除**。`IsMultimodal == true` 即表示支持 tool result 携带图片，协议只决定投递形状（见 `docs/direct-tool-result-image-design.md` §3）。不要再引入第二个开关、`Unsupported` 的「选项已关闭」分支或相应文案。
 
 ## 深入阅读
 
 - 端到端主干：`docs/pipeline-architecture.md`（全局图）→ `docs/runtime-execution-flow.md`（当前调用链、回合/准入/消费基线）。
+- 模块拆分与宿主分层：`docs/modularization-plan.md`（独立内核 `LlmProvider` / `AgentContracts` / `AgentCore` 边界与阶段 A–D）→ `docs/host-modularization-design.md`（宿主五层架构、平台/UI 抽象缝、ViewModel 独立与阶段 1–3 路线图）。
 - Direct 输入与队列 / steer 语义：`docs/direct-message-input-design.md`。
 - 输入框图片附件（存储 / 桥 / 队列 / 模型调用 / 前端）：`docs/input-attachment-design.md`。
 - 会话自动标题总结（首条用户消息触发、模型与「不传思考等级」纪律、`MaxOutputTokens` 是「思考 + 标题」共享预算、CAS 写库与 `updated_at` 不变量）：`docs/conversation-title-design.md`。
@@ -84,5 +86,5 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 - 关于页应用用量仪表盘：`docs/app-usage-dashboard-design.md`（数据契约、热力图/趋势/环形口径、SQL 分桶边界）。
 - 网络出口 / 代理（本地 / 系统 / 自定义三档语义、覆盖与刻意不覆盖的请求、生效时机、为什么 WebView2 不接入）：`docs/network-proxy-design.md`。
 - 主进程单例（mutex + 命名事件、后启动的进程怎样把窗口叫到前面、关闭竞态的宽限、为什么需要强抢前台、刻意不做的事）：`docs/single-instance-design.md`。
-- 子系统：`docs/direct-subagent-system-design.md`、`docs/direct-extensions-system-design.md`、`docs/pet-system-design.md`、`docs/automation-system-design.md`、`docs/direct-context-compaction-design.md`（配套实施记录 `docs/direct-context-compaction-implementation-tasks.md`）、`docs/direct-in-turn-compaction-design.md`。
+- 子系统：`docs/direct-subagent-system-design.md`、`docs/direct-extensions-system-design.md`、`docs/automation-system-design.md`、`docs/direct-context-compaction-design.md`（配套实施记录 `docs/direct-context-compaction-implementation-tasks.md`）、`docs/direct-in-turn-compaction-design.md`。
 - 规则：spec/issue 写 `.scratch/<feature-slug>/`（git 忽略）；耐久结论写 `docs/`；被取代的设计要么更新要么删除，不留"历史保留"。

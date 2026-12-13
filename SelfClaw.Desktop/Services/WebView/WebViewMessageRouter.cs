@@ -1,4 +1,3 @@
-using SelfClaw.Desktop.Pet;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Attachments;
 using System.Text.Json;
@@ -41,7 +40,6 @@ internal sealed class WebViewMessageRouter : IDisposable
     private readonly DirectCompressionSettingsBridge _directCompressionSettingsBridge;
     private readonly WorkspaceToolsSettingsBridge _workspaceToolsSettingsBridge;
     private readonly NetworkProxySettingsBridge _networkProxySettingsBridge;
-    private readonly PetSettingsBridge _petSettingsBridge;
     private readonly WorkspaceSelectionBridge _workspaceSelectionBridge;
     private readonly GitWorkspaceBridge? _gitWorkspaceBridge;
     private readonly GitDiffBridge? _gitDiffBridge;
@@ -74,7 +72,6 @@ internal sealed class WebViewMessageRouter : IDisposable
         DirectCompressionSettingsBridge directCompressionSettingsBridge,
         WorkspaceToolsSettingsBridge workspaceToolsSettingsBridge,
         NetworkProxySettingsBridge networkProxySettingsBridge,
-        PetSettingsBridge petSettingsBridge,
         WorkspaceSelectionBridge workspaceSelectionBridge,
         TerminalHostController terminalHostController,
         MainWindowViewModel viewModel,
@@ -100,7 +97,6 @@ internal sealed class WebViewMessageRouter : IDisposable
         _directCompressionSettingsBridge = directCompressionSettingsBridge;
         _workspaceToolsSettingsBridge = workspaceToolsSettingsBridge;
         _networkProxySettingsBridge = networkProxySettingsBridge;
-        _petSettingsBridge = petSettingsBridge;
         _workspaceSelectionBridge = workspaceSelectionBridge;
         _gitWorkspaceBridge = gitWorkspaceBridge;
         _gitDiffBridge = gitDiffBridge;
@@ -325,8 +321,6 @@ internal sealed class WebViewMessageRouter : IDisposable
             case "scan-programming-clis" or "get-programming-assistant-settings" or "select-programming-cli" or
                  "select-programming-model" or "select-programming-reasoning" or "test-programming-cli":
                 response = await _programmingAssistantSettingsBridge.TryHandleAsync(type, payload, cancellationToken); break;
-            case "get-pet-settings" or "set-pet-visible" or "select-builtin-pet":
-                response = await _petSettingsBridge.TryHandleAsync(type, payload, cancellationToken); break;
             case "get-workspace-selection" or "select-workspace-root" or "browse-workspace-folder" or
                  "delete-workspace-root" or "workspace-tree/list":
                 response = await _workspaceSelectionBridge.TryHandleAsync(type, payload, ownerHandle, cancellationToken); break;

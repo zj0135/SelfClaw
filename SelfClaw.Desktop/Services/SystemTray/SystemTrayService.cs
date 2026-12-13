@@ -2,7 +2,6 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
-using SelfClaw.Desktop.Pet;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Windowing;
 using DrawingBitmap = System.Drawing.Bitmap;
@@ -16,7 +15,6 @@ internal sealed class SystemTrayService : IDisposable
     private static readonly Uri IconUri = new("pack://application:,,,/Assets/icon/icon.ico", UriKind.Absolute);
 
     private readonly ILogger<SystemTrayService> _logger;
-    private readonly PetHost _petHost;
     private readonly DesktopConversationActivationService _activation;
     private readonly AppearanceSettingsService _appearanceSettingsService;
     private readonly Forms.NotifyIcon? _notifyIcon;
@@ -26,17 +24,14 @@ internal sealed class SystemTrayService : IDisposable
 
     public SystemTrayService(
         ILogger<SystemTrayService> logger,
-        PetHost petHost,
         DesktopConversationActivationService activation,
         AppearanceSettingsService appearanceSettingsService)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(petHost);
         ArgumentNullException.ThrowIfNull(activation);
         ArgumentNullException.ThrowIfNull(appearanceSettingsService);
 
         _logger = logger;
-        _petHost = petHost;
         _activation = activation;
         _appearanceSettingsService = appearanceSettingsService;
 
@@ -52,7 +47,6 @@ internal sealed class SystemTrayService : IDisposable
             _notifyIcon.DoubleClick += OnNotifyIconDoubleClick;
 
             InitializeTrayMenuWindow();
-            _petHost.Changed += OnPetHostChanged;
         }
         catch (Exception exception)
         {
@@ -69,8 +63,6 @@ internal sealed class SystemTrayService : IDisposable
     {
         if (Interlocked.Exchange(ref _disposeStarted, 1) != 0) return;
 
-        _petHost.Changed -= OnPetHostChanged;
-
         if (_notifyIcon is not null)
         {
             _notifyIcon.MouseUp -= OnNotifyIconMouseUp;
@@ -82,7 +74,6 @@ internal sealed class SystemTrayService : IDisposable
 
         if (_trayMenuWindow is not null)
         {
-            _trayMenuWindow.TogglePetRequested -= OnTogglePetAsync;
             _trayMenuWindow.OpenMainWindowRequested -= OnOpenMainWindowAsync;
             _trayMenuWindow.ExitRequested -= OnExitRequested;
 
@@ -104,7 +95,6 @@ internal sealed class SystemTrayService : IDisposable
         void Create()
         {
             _trayMenuWindow = new TrayMenuWindow();
-            _trayMenuWindow.TogglePetRequested += OnTogglePetAsync;
             _trayMenuWindow.OpenMainWindowRequested += OnOpenMainWindowAsync;
             _trayMenuWindow.ExitRequested += OnExitRequested;
         }
@@ -118,7 +108,7 @@ internal sealed class SystemTrayService : IDisposable
         Create();
     }
 
-    private async void OnNotifyIconMouseUp(object? sender, Forms.MouseEventArgs e)
+    private void OnNotifyIconMouseUp(object? sender, Forms.MouseEventArgs e)
     {
         if (e.Button != Forms.MouseButtons.Right || _trayMenuWindow is null)
         {
@@ -133,14 +123,8 @@ internal sealed class SystemTrayService : IDisposable
 
         try
         {
-            var petState = await _petHost.GetStateAsync();
-            _trayMenuWindow.UpdatePetState(petState.IsVisible);
             _trayMenuWindow.ApplyTheme(_appearanceSettingsService.CachedIsDark);
             _trayMenuWindow.ShowAtCursor();
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception exception)
         {
@@ -152,24 +136,6 @@ internal sealed class SystemTrayService : IDisposable
     {
         _trayMenuWindow?.Hide();
         await _activation.ActivateAsync();
-    }
-
-    private async Task OnTogglePetAsync()
-    {
-        try
-        {
-            var state = await _petHost.ExecuteAsync(new PetHostCommand(PetHostCommandKind.Toggle));
-            _trayMenuWindow?.UpdatePetState(state.IsVisible);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Failed to toggle desktop pet.");
-            await RefreshPetStateAsync();
-        }
     }
 
     private async Task OnOpenMainWindowAsync()
@@ -191,40 +157,6 @@ internal sealed class SystemTrayService : IDisposable
         }
 
         _ = System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() => _mainWindow?.Close()));
-    }
-
-    private async void OnPetHostChanged()
-    {
-        await RefreshPetStateAsync();
-    }
-
-    private async Task RefreshPetStateAsync()
-    {
-        if (_trayMenuWindow is null)
-        {
-            return;
-        }
-
-        try
-        {
-            var state = await _petHost.GetStateAsync();
-            if (_trayMenuWindow.Dispatcher.CheckAccess())
-            {
-                _trayMenuWindow.UpdatePetState(state.IsVisible);
-            }
-            else
-            {
-                _trayMenuWindow.Dispatcher.Invoke(() => _trayMenuWindow.UpdatePetState(state.IsVisible));
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "Failed to read desktop pet state.");
-        }
     }
 
     private static DrawingIcon LoadTrayIcon()

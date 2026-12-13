@@ -16,7 +16,6 @@ using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.AiProviders.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Pet;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
@@ -703,11 +702,6 @@ public sealed class WebViewMessageRouterTests
                 Unused<IExtensionPackageRepository>(),
                 agentDefinitions,
                 ExtensionStateChangeNotifier, HostChannel, Dispatcher.CurrentDispatcher);
-            var petHost = new PetHost(
-                new NoOpPetSettingsRepository(),
-                new NoOpPetWindowAdapter(),
-                new PetPackageCatalog(NullLogger<PetPackageCatalog>.Instance),
-                NullLogger<PetHost>.Instance);
             _terminalHostController = new TerminalHostController(
                 Unused<ITerminalSessionFactory>(),
                 HostChannel,
@@ -738,7 +732,6 @@ public sealed class WebViewMessageRouterTests
                     HostChannel,
                     Dispatcher.CurrentDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge>.Instance),
-                new PetSettingsBridge(petHost, new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(), System.Windows.Threading.Dispatcher.CurrentDispatcher, Microsoft.Extensions.Logging.Abstractions.NullLogger<PetSettingsBridge>.Instance),
                 new WorkspaceSelectionBridge(
                     viewModel,
                     Unused<IWorkspaceFolderPicker>(),
@@ -985,37 +978,5 @@ public sealed class WebViewMessageRouterTests
         public void Notify(ConversationRecord conversation, ConversationTurnRecord turn, IReadOnlyList<MessageRecord> messages)
         {
         }
-    }
-
-    private sealed class NoOpPetSettingsRepository : IPetSettingsRepository
-    {
-        public Task<PetSettings> LoadAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(new PetSettings());
-
-        public Task SaveAsync(PetSettings settings, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
-    }
-
-    private sealed class NoOpPetWindowAdapter : IPetWindowAdapter
-    {
-        public event EventHandler<PetPlacement>? PlacementCommitted
-        {
-            add { }
-            remove { }
-        }
-
-        public Task FlushPlacementAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-
-        public Task<bool> GetIsVisibleAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(false);
-
-        public Task ShowAsync(PetSettings settings, PetLoadedPackage package, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
-
-        public Task HideAsync(CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
-
-        public Task ReloadAsync(PetSettings settings, PetLoadedPackage package, CancellationToken cancellationToken = default)
-            => Task.CompletedTask;
     }
 }

@@ -23,7 +23,7 @@ public sealed class DesktopSettingsTests : IDisposable
     {
         var store = CreateStore();
         await store.WriteNodeAsync("appearance", "light");
-        await store.WriteNodeAsync("pet", new { enabled = true });
+        await store.WriteNodeAsync("network_proxy", new { enabled = true });
         var before = await File.ReadAllBytesAsync(SettingsPath);
         using var cancellation = new CancellationTokenSource();
         var options = new JsonSerializerOptions { Converters = { new CancelingStringConverter(cancellation) } };
@@ -59,8 +59,8 @@ public sealed class DesktopSettingsTests : IDisposable
         Directory.CreateDirectory(_root);
         await File.WriteAllTextAsync(SettingsPath, json);
         var store = CreateStore();
-        await FluentActions.Awaiting(() => store.ReadNodeAsync<string>("pet")).Should().ThrowAsync<JsonException>();
-        await FluentActions.Awaiting(() => store.WriteNodeAsync("pet", true)).Should().ThrowAsync<JsonException>();
+        await FluentActions.Awaiting(() => store.ReadNodeAsync<string>("network_proxy")).Should().ThrowAsync<JsonException>();
+        await FluentActions.Awaiting(() => store.WriteNodeAsync("network_proxy", true)).Should().ThrowAsync<JsonException>();
         (await File.ReadAllTextAsync(SettingsPath)).Should().Be(json);
     }
 
