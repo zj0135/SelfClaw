@@ -1,7 +1,7 @@
 namespace SelfClaw.Desktop.Services.Agents.Views;
 
 /// <summary>
-/// 代理助手设置页使用的 Agent 定义视图。Mode 以字符串（"direct"/"cli"）下发，
+/// 代理助手设置页使用的 Agent 定义视图。Mode 以小写字符串（如 "direct"）下发，
 /// 避免依赖宿主 JSON 管道的枚举序列化约定。
 /// </summary>
 public sealed record AgentDefinitionView(

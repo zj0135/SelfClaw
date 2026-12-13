@@ -1,21 +1,15 @@
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
-using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Core.Runtime;
-using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
@@ -38,8 +32,6 @@ public sealed class MainWindowViewModelSubmissionTests
         result.Accepted.Should().BeTrue();
         harness.Inputs.Submissions.Should().ContainSingle().Which.Prompt.Should().Be("first prompt");
         harness.Inputs.Submissions[0].ConversationId.Should().Be(harness.Conversation.Id);
-        // The view model never starts a turn directly: Direct execution belongs to the dispatcher.
-        harness.Runtime.Requests.Should().BeEmpty();
     }
 
     // 再发一条消息就是「最后一次对话时间」前进：不刷新它，刚发过消息的会话会继续赖在侧栏归档里，
@@ -81,20 +73,6 @@ public sealed class MainWindowViewModelSubmissionTests
             "build",
             updatedAtUtc,
             updatedAtUtc);
-
-    private sealed class RecordingAgentChatRuntime : IAgentChatRuntime
-    {
-        public List<ChatTurnRequest> Requests { get; } = [];
-
-        public async IAsyncEnumerable<AgentStreamEvent> StreamTurnAsync(
-            ChatTurnRequest request,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            await Task.Yield();
-            yield break;
-        }
-    }
 
     private sealed class ControlledConversationRepository : IConversationRepository, IWorkspaceRootRepository
     {
@@ -160,8 +138,7 @@ public sealed class MainWindowViewModelSubmissionTests
 
         private Harness(ConversationRecord conversation, string storageRoot, AgentActivityCoordinator activityCoordinator,
             ConversationRunCoordinator runs, TranscriptDelivery delivery, TranscriptPublisher transcriptPublisher,
-            FakeConversationInputCoordinator inputs,
-            RecordingAgentChatRuntime runtime, MainWindowViewModel viewModel, List<string> hostMessages)
+            FakeConversationInputCoordinator inputs, MainWindowViewModel viewModel, List<string> hostMessages)
         {
             Conversation = conversation;
             _storageRoot = storageRoot;
@@ -170,21 +147,18 @@ public sealed class MainWindowViewModelSubmissionTests
             _delivery = delivery;
             _transcriptPublisher = transcriptPublisher;
             Inputs = inputs;
-            Runtime = runtime;
             ViewModel = viewModel;
             HostMessages = hostMessages;
         }
 
         public ConversationRecord Conversation { get; }
         public FakeConversationInputCoordinator Inputs { get; }
-        public RecordingAgentChatRuntime Runtime { get; }
         public MainWindowViewModel ViewModel { get; }
         public List<string> HostMessages { get; }
 
         public static async Task<Harness> CreateAsync(ConversationRecord conversation)
         {
             var repository = new ControlledConversationRepository(conversation);
-            var runtime = new RecordingAgentChatRuntime();
             var inputs = new FakeConversationInputCoordinator();
             var storageRoot = Path.Combine(Path.GetTempPath(), "SelfClawTests", Guid.NewGuid().ToString("N"));
             var storagePaths = StoragePathDefaults.Create(
@@ -197,15 +171,9 @@ public sealed class MainWindowViewModelSubmissionTests
                 toolApprovalHandler,
                 userQuestionHandler,
                 NullLogger<AgentActivityCoordinator>.Instance);
-            var notificationService = new DesktopNotificationService(
-                NullLogger<DesktopNotificationService>.Instance);
-            var settingsStore = new DesktopSettingsJsonStore(storagePaths);
             var turns = new RecordingConversationTurnRepository(repository);
             var inputStore = new EmptyConversationInputRepository();
             var runs = new ConversationRunCoordinator(inputStore, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
-            var turnFinalizer = new DesktopTurnFinalizer(
-                turns,
-                NullLogger<DesktopTurnFinalizer>.Instance);
             var projection = new TranscriptProjection(storagePaths);
             var hostMessages = new List<string>();
             var channel = new WebViewHostChannel();
@@ -227,25 +195,10 @@ public sealed class MainWindowViewModelSubmissionTests
                 new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),
                 repository,
                 NullLogger<ConversationTitleService>.Instance);
-            var turnEngine = new ConversationTurnEngine(
-                turns,
-                turnFinalizer,
-                new ConversationTurnRecorder(
-                    repository, turns, inputStore,
-                    NullLogger<ConversationTurnRecorder>.Instance),
-                runtime,
-                sessions, runs,
-                activityCoordinator,
-                toolApprovalHandler,
-                userQuestionHandler,
-                SelfClaw.Tests.TestDoubles.ProgrammingSettingsTestFactory.Create(settingsStore),
-                new ConversationCompletionNotifier(notificationService),
-                titleService,
-                NullLogger<ConversationTurnEngine>.Instance);
             var workspaces = new ConversationWorkspaceService(repository);
             var viewModel = new MainWindowViewModel(
                 repository,
-                turnEngine, runs, inputs,
+                runs, inputs,
                 sessions,
                 activityCoordinator,
                 transcriptPublisher,
@@ -253,14 +206,13 @@ public sealed class MainWindowViewModelSubmissionTests
                     new SubagentDefinitionCatalog(storagePaths),
                     new EmptyExtensionSettingsService(), new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier()),
                 new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier(),
-                settingsStore,
                 workspaces,
                 new ConversationDeletionService(runs, sessions, new NoOpSubagentConversationLifecycle(), workspaces, repository),
                 titleService,
                 NullLogger<MainWindowViewModel>.Instance);
 
             var harness = new Harness(conversation, storageRoot, activityCoordinator, runs, delivery, transcriptPublisher,
-                inputs, runtime, viewModel, hostMessages);
+                inputs, viewModel, hostMessages);
             try
             {
                 await viewModel.InitializeAsync();

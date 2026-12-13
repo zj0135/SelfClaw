@@ -55,15 +55,14 @@ it('renders thinking levels matching system model settings with Default as the f
 		return Promise.resolve({});
 	});
 
-	const wrapper = mount(ModelSelector, {
-		props: { executionMode: 'direct' },
-	});
+	const wrapper = mount(ModelSelector);
 	mounted.push(wrapper);
 	await flushPromises();
 
 	// Open dropdown
 	await wrapper.get('.composer-model').trigger('click');
 	await flushPromises();
+	expect(wrapper.find('.seg-btn').exists()).toBe(false);
 
 	// Check model row
 	const modelRow = wrapper.get('.model-row');
@@ -115,9 +114,7 @@ it('anchors thinking flyout to the bottom when popover placement is up', async (
 		return Promise.resolve({});
 	});
 
-	const wrapper = mount(ModelSelector, {
-		props: { executionMode: 'direct' },
-	});
+	const wrapper = mount(ModelSelector);
 	mounted.push(wrapper);
 	await flushPromises();
 

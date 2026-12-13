@@ -6,7 +6,7 @@ import { useHostBridge, isSuperseded } from '../../../composables/hostBridge.js'
 /**
  * 代理切换器（药丸按钮 + 弹出列表）
  *
- * 列出 `agents/*.md` 中定义的 Desktop Agent（直连/CLI 两类）。当前选中态来自
+ * 列出 `agents/*.md` 中定义的 Desktop Agent。当前选中态来自
  * transcript 推送的 selectedAgentId/selectedAgentName，切换则经 select-agent
  * shell intent 回写到 MainWindowViewModel：选定值只对新会话生效，已有会话
  * 的能力/skill/mcp/提示词仍由该会话创建时绑定的 agent id 决定（不可变）。
@@ -61,7 +61,7 @@ async function requestAgents() {
 			.map((agent) => ({
 				id: agent.id,
 				name: agent.name || agent.id,
-				mode: agent.mode === 'cli' ? 'cli' : 'direct',
+				mode: 'direct',
 				description: typeof agent.description === 'string' ? agent.description : '',
 				isBuiltIn: Boolean(agent.isBuiltIn),
 				warnings: Array.isArray(agent.warnings) ? agent.warnings : [],
@@ -160,7 +160,7 @@ watch(() => props.selectedAgentId, () => {
 						</span>
 					</span>
 					<span class="agent-item-mode">
-						{{ agent.mode === 'cli' ? 'CLI' : 'Direct' }}
+						Direct
 					</span>
 					<Check class="agent-item-check" :size="14" :stroke-width="2.4" aria-hidden="true" />
 				</button>

@@ -13,7 +13,7 @@ import { ChartColumn } from 'lucide-vue-next';
 			<p class="empty-note">
 				开始一次对话后，这里会显示终身摘要、52 周热力图、每日趋势与模型排行。
 			</p>
-			<span class="empty-status">统计来自本地 turn_usage · 未上报的 CLI 回合不计入</span>
+			<span class="empty-status">统计来自本地 turn_usage · 未上报用量的回合不计入</span>
 		</div>
 	</section>
 </template>

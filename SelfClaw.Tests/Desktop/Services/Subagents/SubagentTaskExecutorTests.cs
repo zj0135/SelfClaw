@@ -368,7 +368,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             Requests.Add(request);
-            yield return new RunStartedEvent("child", "fixture", null);
+            yield return new RunStartedEvent("child", "fixture");
             yield return new AssistantThinkingDeltaEvent("thinking", "analysis");
             yield return new AssistantTextDeltaEvent("text", "final answer");
             yield return new ToolCallStartedEvent(
@@ -399,7 +399,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
             ChatTurnRequest request,
             [EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
-            yield return new RunStartedEvent("child", "fixture", null);
+            yield return new RunStartedEvent("child", "fixture");
             _started.TrySetResult();
             await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
         }

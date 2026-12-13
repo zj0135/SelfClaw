@@ -92,12 +92,6 @@
 	letter-spacing: 0.08em;
 }
 
-.mode-badge.cli {
-	border-color: color-mix(in srgb, var(--caution) 35%, transparent);
-	background: var(--caution-tint);
-	color: var(--caution);
-}
-
 .mode-badge.valid {
 	border-color: color-mix(in srgb, var(--sc-ok) 35%, transparent);
 	background: var(--sc-ok-soft);

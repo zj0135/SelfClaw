@@ -1,6 +1,5 @@
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.Workspace.Models;
 using System.Windows.Threading;
@@ -11,8 +10,6 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
-using SelfClaw.Desktop.Services.ProgrammingAssistant.Models;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.Transcript;
@@ -26,7 +23,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     #region 字段与构造函数 —— 依赖注入字段、运行时集合状态、流式发布定时器初始化
 
     private readonly IConversationRepository _conversationRepository;
-    private readonly CliConversationSubmitter _cliSubmitter;
     private readonly ConversationRunCoordinator _runs;
     private readonly IConversationInputCoordinator _conversationInputs;
     private readonly ConversationSessionCoordinator _conversationSessions;
@@ -34,7 +30,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     private readonly TranscriptPublisher _transcriptPublisher;
     private readonly AgentSettingsService _agentSettings;
     private readonly IExtensionStateChangeNotifier _extensionChanges;
-    private readonly DesktopSettingsJsonStore _settingsStore;
     private readonly ConversationWorkspaceService _workspaces;
     private readonly ConversationDeletionService _deletion;
     private readonly ConversationTitleService _titleService;
@@ -55,13 +50,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     private string _selectedAgentId = DesktopAgentDefinitionService.BuildAgentId;
     private ToolPermissionMode _selectedToolPermissionMode = ToolPermissionMode.RequireApproval;
     private bool _disposed;
-    private readonly SemaphoreSlim _composerModeGate = new(1, 1);
-    private AgentExecutionMode? _composerModeOverride;
     private long _capabilityRevision;
 
     internal MainWindowViewModel(
         IConversationRepository conversationRepository,
-        ConversationTurnEngine turnEngine,
         ConversationRunCoordinator runs,
         IConversationInputCoordinator conversationInputs,
         ConversationSessionCoordinator conversationSessions,
@@ -69,7 +61,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         TranscriptPublisher transcriptPublisher,
         AgentSettingsService agentSettings,
         IExtensionStateChangeNotifier extensionChanges,
-        DesktopSettingsJsonStore settingsStore,
         ConversationWorkspaceService workspaces,
         ConversationDeletionService deletion,
         ConversationTitleService titleService,
@@ -77,7 +68,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         Dispatcher? dispatcher = null)
     {
         _conversationRepository = conversationRepository;
-        _cliSubmitter = new CliConversationSubmitter(runs, turnEngine, workspaces, logger);
         _runs = runs;
         _conversationInputs = conversationInputs;
         _conversationSessions = conversationSessions;
@@ -85,7 +75,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         _transcriptPublisher = transcriptPublisher;
         _agentSettings = agentSettings;
         _extensionChanges = extensionChanges;
-        _settingsStore = settingsStore;
         _workspaces = workspaces;
         _deletion = deletion;
         _titleService = titleService;
@@ -152,13 +141,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
 
     private async Task InitializeCoreAsync()
     {
-        await _composerModeGate.WaitAsync();
-        try
-        {
-            _composerModeOverride = ParseComposerMode(
-                (await _settingsStore.ReadNodeAsync<ComposerSettings>(ComposerSettingsNode))?.ExecutionMode);
-        }
-        finally { _composerModeGate.Release(); }
         ReloadAgents();
         await ReloadWorkspaceRootListAsync();
         await ReloadConversationsAsync();
@@ -192,7 +174,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
             _selectedToolPermissionMode,
             modelProfileId,
             _selectedAgentId,
-            _composerModeOverride,
             ParseWorkspaceMode(workspaceMode),
             _selectionVersion, conversationId, clientRequestId, attachments));
     }
@@ -203,23 +184,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         var selectedRoot = _selectedWorkspaceRoot;
         var selectedPermission = _selectedToolPermissionMode;
         var selectedAgent = _selectedAgentId;
-        var selectedMode = _composerModeOverride;
         var selectionVersion = _selectionVersion;
         var conversation = await _conversationRepository.GetConversationAsync(target);
         if (conversation is null && !isNew) return new(false, "该会话已删除或不可用。");
         var root = conversation is null ? selectedRoot
             : (await _workspaces.ListRootsAsync()).FirstOrDefault(item => item.Id == conversation.WorkspaceRootId);
         return await SendAsync(new(prompt, conversation, root, conversation?.ToolPermissionMode ?? selectedPermission,
-            modelId, conversation?.AgentId ?? selectedAgent, selectedMode, ParseWorkspaceMode(workspaceMode),
+            modelId, conversation?.AgentId ?? selectedAgent, ParseWorkspaceMode(workspaceMode),
             selectionVersion, target, requestId, attachments));
     }
 
     public void StopSelectedConversation()
     {
         if (SelectedConversation is not { } conversation) return;
-        if (_runs.GetActiveRun(conversation.Id) is not { } handle) return;
-        if (handle.Mode == AgentExecutionMode.Cli) _runs.Stop(conversation.Id);
-        else _ = StopDirectTurnAsync(conversation.Id);
+        if (_runs.GetActiveRun(conversation.Id) is null) return;
+        _ = StopDirectTurnAsync(conversation.Id);
     }
 
     private async Task StopDirectTurnAsync(Guid conversationId)
@@ -236,28 +215,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         {
             _logger.LogError(exception, "Failed to stop the input queue for {ConversationId}.", conversationId);
         }
-    }
-
-    public async Task SelectComposerModeAsync(string? mode)
-    {
-        await _composerModeGate.WaitAsync();
-        try
-        {
-            var parsed = ParseComposerMode(mode);
-            if (_composerModeOverride == parsed)
-            {
-                return;
-            }
-
-            await _settingsStore.WriteNodeAsync(
-                ComposerSettingsNode,
-                new ComposerSettings(parsed?.ToString().ToLowerInvariant()));
-            _composerModeOverride = parsed;
-
-            PublishShell(false);
-
-        }
-        finally { _composerModeGate.Release(); }
     }
 
     public Task SelectAgentAsync(string? agentId)
@@ -304,28 +261,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
             _ => "require-approval"
         };
 
-    internal string ResolvedComposerMode =>
-        ResolveComposerExecutionMode(ResolveSelectedAgent().Mode).ToString().ToLowerInvariant();
-
-    private AgentExecutionMode ResolveComposerExecutionMode(AgentExecutionMode agentMode)
-        => _composerModeOverride ?? agentMode;
-
-    private static AgentExecutionMode? ParseComposerMode(string? mode)
-        => mode?.Trim().ToLowerInvariant() switch
-        {
-            "cli" => AgentExecutionMode.Cli,
-            "direct" => AgentExecutionMode.Direct,
-            _ => null
-        };
-
     private static GitWorkspaceMode ParseWorkspaceMode(string? mode)
         => mode?.Trim().ToLowerInvariant() switch
         {
             "worktree" or "managed-worktree" => GitWorkspaceMode.ManagedWorktree,
             _ => GitWorkspaceMode.Local
         };
-
-    private const string ComposerSettingsNode = "composer";
 
     private const int MaximumConversationTitleLength = 120;
 
@@ -582,11 +523,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
             return new PromptSubmissionResult(false, exception.Message);
         }
 
-        agent = agent with { Mode = submission.ExecutionModeOverride ?? agent.Mode };
+        if (agent.Mode != AgentExecutionMode.Direct)
+            return new PromptSubmissionResult(false, $"Execution mode '{agent.Mode}' is not supported.");
+
         var conversationId = submission.Conversation?.Id ?? submission.ConversationId ?? Guid.NewGuid();
-        return agent.Mode == AgentExecutionMode.Direct
-            ? await SubmitDirectAsync(submission, agent, conversationId)
-            : await SubmitCliAsync(submission, agent, conversationId);
+        return await SubmitDirectAsync(submission, agent, conversationId);
     }
 
     /// <summary>
@@ -635,22 +576,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
                 catch (Exception exception) { _logger.LogError(exception, "Failed to discard a rejected workspace root."); }
             }
         }
-    }
-
-    private async Task<PromptSubmissionResult> SubmitCliAsync(PromptSubmissionSnapshot submission,
-        AgentRuntimeDefinition agent, Guid conversationId)
-    {
-        // CLI transports send text only: attachment bytes have nowhere to go, so say so instead of
-        // silently dropping them.
-        if (submission.Attachments is { Count: > 0 })
-            return new PromptSubmissionResult(false, ConversationInputReasonText.Describe(ConversationInputReason.DirectOnly));
-        var result = await _cliSubmitter.SubmitAsync(submission, agent, conversationId,
-            () => submission.SelectionVersion == _selectionVersion);
-        if (!result.Accepted || result.Conversation is not { } conversation)
-            return new PromptSubmissionResult(false, result.Error);
-        if (result.ProvisionedRoot is { } root) _workspaceRoots.Add(root);
-        ApplyAdmittedConversation(conversation, submission.SelectionVersion == _selectionVersion);
-        return new PromptSubmissionResult(true);
     }
 
     private static ConversationRecord CreateConversationRecord(Guid conversationId, PromptSubmissionSnapshot submission,
@@ -792,7 +717,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
             autoScroll,
             isBusy,
             activityText,
-            ResolveComposerExecutionMode(selectedAgent.Mode).ToString().ToLowerInvariant(),
+            selectedAgent.Mode.ToString().ToLowerInvariant(),
             selectedAgent.Id,
             selectedAgent.Name,
             _capabilityRevision,

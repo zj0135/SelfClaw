@@ -98,8 +98,7 @@ public sealed class DirectAgentChatRuntimeTests
 
         events[0].Should().BeOfType<RunStartedEvent>().Which.Should().Match<RunStartedEvent>(started =>
             started.SessionId == null &&
-            started.Model == "test-model" &&
-            started.AgentKind == null);
+            started.Model == "test-model");
         events[1].Should().Be(new RunStatusEvent(AgentRunStatus.Requesting));
         events.OfType<AssistantThinkingDeltaEvent>().Should().ContainSingle()
             .Which.Should().Be(new AssistantThinkingDeltaEvent("message-1", "thinking"));

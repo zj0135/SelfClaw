@@ -258,20 +258,7 @@ public sealed class AgentActivityCoordinator : IDisposable
         };
 
     private static string? BuildRunDetail(RunStartedEvent started)
-    {
-        var parts = new List<string>(2);
-        if (started.AgentKind is not null)
-        {
-            parts.Add(started.AgentKind.Value.ToString());
-        }
-
-        if (!string.IsNullOrWhiteSpace(started.Model))
-        {
-            parts.Add(started.Model.Trim());
-        }
-
-        return parts.Count == 0 ? null : string.Join(" · ", parts);
-    }
+        => string.IsNullOrWhiteSpace(started.Model) ? null : started.Model.Trim();
 
     private void OnApprovalRequested(ToolApprovalRequest request)
     {

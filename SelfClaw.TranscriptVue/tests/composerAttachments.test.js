@@ -276,7 +276,7 @@ describe('image capability gate', () => {
 	it('treats a missing or null isMultimodal as unsupported', async () => {
 		const Harness = {
 			setup() {
-				return { selection: useComposerModelSelection(() => 'direct', () => {}) };
+				return { selection: useComposerModelSelection() };
 			},
 			template: '<div />',
 		};
@@ -391,7 +391,7 @@ describe('ComposerPanel attachment gestures', () => {
 	});
 
 	it('disables every image entry point outside Direct mode', async () => {
-		const wrapper = attachPanel({ imagesEnabled: false, agentMode: 'cli' });
+		const wrapper = attachPanel({ imagesEnabled: false, agentMode: 'external' });
 		const textarea = wrapper.find('.composer-editor');
 
 		const pasted = dispatchImageEvent(textarea.element, 'paste', 'clipboardData', [pngFile()]);

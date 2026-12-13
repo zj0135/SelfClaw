@@ -79,12 +79,10 @@ internal sealed class DirectTurnPreparer
             providerLease = _chatClientFactory.Create(
                 preparation,
                 new AiChatClientPipelineOptions(capabilityLease.Tools));
-            // Direct has no resumable session: the whole conversation is replayed into every turn, so only
-            // the CLI parsers ever report a session id.
+            // Direct has no resumable session: the whole conversation is replayed into every turn.
             writer.TryWrite(new RunStartedEvent(
                 SessionId: null,
-                providerLease.Profile.Model,
-                AgentKind: null));
+                providerLease.Profile.Model));
             return await BuildSetupAsync(prepared, capabilityLease, providerLease, invoker, imageCapability, writer,
                 cancellationToken).ConfigureAwait(false);
         }

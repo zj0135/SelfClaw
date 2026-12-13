@@ -22,7 +22,7 @@ const props = defineProps({
 		type: Boolean,
 		default: true,
 	},
-	// Direct 忙碌时允许提交（进入队列）；CLI 忙碌时仍禁止提交。
+	// Direct 忙碌时允许提交（进入队列）；非 Direct 忙碌时禁止提交。
 	queueable: {
 		type: Boolean,
 		default: false,
@@ -33,7 +33,7 @@ const props = defineProps({
 	},
 	agentMode: {
 		type: String,
-		default: 'cli',
+		default: 'direct',
 	},
 	selectedAgentId: { type: String, default: '' },
 	selectedAgentName: { type: String, default: '' },
@@ -289,7 +289,7 @@ defineExpose({
 				<!-- 右侧：用量圆环百分比 / 模型 / 发送 -->
 				<div class="composer-tools-right">
 					<ComposerUsageMeter v-if="usage" :usage="usage" />
-					<ModelSelector :execution-mode="agentMode" align="end" />
+					<ModelSelector align="end" />
 					<!-- 只保留一个按钮：空闲即发送；Direct 忙碌且输入框有内容时同一按钮变成发送（入队）；其余忙碌态显示停止或进度。 -->
 					<button v-if="showSend" class="send-btn" type="button" :disabled="!canSend" title="发送"
 						aria-label="发送" @click="submit">

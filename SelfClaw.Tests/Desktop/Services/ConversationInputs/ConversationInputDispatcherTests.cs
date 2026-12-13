@@ -12,7 +12,6 @@ using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.ConversationInputs.Views;
 using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Settings;

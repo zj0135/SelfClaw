@@ -6,7 +6,6 @@ using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Windows.Threading;
 using FluentAssertions;
@@ -15,7 +14,6 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Infrastructure.AiProviders.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
@@ -24,10 +22,8 @@ using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
@@ -122,12 +118,12 @@ public sealed class WebViewMessageRouterTests
         using var context = new RouterTestContext();
 
         var command = await context.RouteAsync(
-            """{"type":"get-programming-assistant-settings","requestId":"request-1"}""");
+            """{"type":"agents/list-composer-agents","requestId":"request-1"}""");
 
         command.Should().BeNull();
         context.PostedJson.Should().ContainSingle();
         using var response = JsonDocument.Parse(context.PostedJson[0]);
-        response.RootElement.GetProperty("type").GetString().Should().Be("programming-assistant-settings");
+        response.RootElement.GetProperty("type").GetString().Should().Be("agents/list-composer-agents");
         response.RootElement.GetProperty("requestId").GetString().Should().Be("request-1");
     }
 
@@ -141,7 +137,7 @@ public sealed class WebViewMessageRouterTests
     [InlineData("""{"type":"open-link","href":"https://example.com"}""")]
     [InlineData("""{"type":"activity-panel/subscribe","subscriptionId":"11111111-1111-4111-8111-111111111111"}""")]
     [InlineData("""{"type":"activity-panel/cancel-task","subscriptionId":"11111111-1111-4111-8111-111111111111","taskId":"22222222-2222-4222-8222-222222222222"}""")]
-    [InlineData("""{"type":"get-programming-assistant-settings","requestId":"request-1"}""")]
+    [InlineData("""{"type":"agents/list-composer-agents","requestId":"request-1"}""")]
     [InlineData("""{"type":"direct-compression/save","requestId":"request-1","policy":{"enabled":false}}""")]
     [InlineData("""{"type":"attachments/pick","requestId":"attachments-1","conversationId":"11111111-1111-4111-8111-111111111111"}""")]
     public async Task RouteAsync_drops_messages_that_do_not_come_from_the_application_origin(string messageJson)
@@ -153,7 +149,7 @@ public sealed class WebViewMessageRouterTests
         command.Should().BeNull();
         context.PostedJson.Should().BeEmpty();
         context.ConversationRepository.DeletedWorkspaceRootIds.Should().BeEmpty();
-        context.AgentRuntime.Requests.Should().BeEmpty();
+        context.Inputs.Submissions.Should().BeEmpty();
     }
 
     [Theory]
@@ -603,7 +599,6 @@ public sealed class WebViewMessageRouterTests
         private readonly AgentActivityCoordinator _activityCoordinator;
         private readonly TerminalHostController _terminalHostController;
         private readonly ConversationSessionCoordinator _sessions;
-        private readonly ConversationTurnEngine _turnEngine;
         private readonly ConversationRunCoordinator _runs;
 
         public RouterTestContext(IReadOnlyList<WorkspaceRoot>? workspaceRoots = null,
@@ -648,30 +643,10 @@ public sealed class WebViewMessageRouterTests
             var inputs = new EmptyConversationInputRepository();
             _runs = new ConversationRunCoordinator(inputs, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
             _sessions = new ConversationSessionCoordinator(ConversationRepository, turns, new EmptyConversationCompactionRepository(), _runs, _transcriptPublisher);
-            var programmingSettings = SelfClaw.Tests.TestDoubles.ProgrammingSettingsTestFactory.Create(settingsStore);
-            AgentRuntime = new RecordingAgentChatRuntime();
             var titleService = new ConversationTitleService(
                 new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),
                 ConversationRepository,
                 NullLogger<ConversationTitleService>.Instance);
-            _turnEngine = new ConversationTurnEngine(
-                turns,
-                new DesktopTurnFinalizer(
-                    turns,
-                    NullLogger<DesktopTurnFinalizer>.Instance),
-                new ConversationTurnRecorder(
-                    ConversationRepository, turns, inputs,
-                    NullLogger<ConversationTurnRecorder>.Instance),
-                AgentRuntime,
-                _sessions, _runs,
-                _activityCoordinator,
-                approvalHandler,
-                questionHandler,
-                programmingSettings,
-
-                new NoOpCompletionNotifier(),
-                titleService,
-                NullLogger<ConversationTurnEngine>.Instance);
 
             var agentDefinitions = new DesktopAgentDefinitionService(storagePaths);
             ExtensionStateChangeNotifier = new RecordingExtensionStateChangeNotifier();
@@ -681,14 +656,13 @@ public sealed class WebViewMessageRouterTests
             Inputs = new SelfClaw.Tests.TestDoubles.FakeConversationInputCoordinator();
             var viewModel = new MainWindowViewModel(
                 ConversationRepository,
-                _turnEngine, _runs,
+                _runs,
                 Inputs,
                 _sessions,
                 _activityCoordinator,
                 _transcriptPublisher,
                 agentSettings,
                 ExtensionStateChangeNotifier,
-                settingsStore,
                 workspaces,
                 new ConversationDeletionService(_runs, _sessions, new SelfClaw.Tests.TestDoubles.NoOpSubagentConversationLifecycle(), workspaces, ConversationRepository),
                 titleService,
@@ -715,7 +689,6 @@ public sealed class WebViewMessageRouterTests
                 aiProviderBridge,
                 extensionBridge,
                 new AgentSettingsBridge(agentSettings),
-                new ProgrammingAssistantSettingsBridge(programmingSettings, HostChannel, Dispatcher.CurrentDispatcher),
                 new AppearanceSettingsBridge(new AppearanceSettingsService(settingsStore)),
                 new DirectCompressionSettingsBridge(
                     new DirectCompressionSettingsService(settingsStore, new StubAiModelCatalog()),
@@ -756,8 +729,6 @@ public sealed class WebViewMessageRouterTests
 
         public RecordingConversationRepository ConversationRepository { get; }
 
-        public RecordingAgentChatRuntime AgentRuntime { get; }
-
         public RecordingExtensionStateChangeNotifier ExtensionStateChangeNotifier { get; }
 
         public WebViewHostChannel HostChannel { get; }
@@ -797,20 +768,6 @@ public sealed class WebViewMessageRouterTests
     private sealed class NoOpImageFilePicker : IImageFilePicker
     {
         public IReadOnlyList<string> Pick(nint ownerHandle, string initialDirectory) => [];
-    }
-
-    private sealed class RecordingAgentChatRuntime : IAgentChatRuntime
-    {
-        public List<ChatTurnRequest> Requests { get; } = [];
-
-        public async IAsyncEnumerable<AgentStreamEvent> StreamTurnAsync(
-            ChatTurnRequest request,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            Requests.Add(request);
-            await Task.CompletedTask;
-            yield return new RunCompletedEvent(RunCompletionStatus.Succeeded, "done");
-        }
     }
 
     private sealed class RouterAiProviderSettingsService : IAiProviderSettingsService, IAiModelCatalog
@@ -970,13 +927,6 @@ public sealed class WebViewMessageRouterTests
             CurrentRevision = revision;
             StateChanged?.Invoke(revision);
             return revision;
-        }
-    }
-
-    private sealed class NoOpCompletionNotifier : IConversationCompletionNotifier
-    {
-        public void Notify(ConversationRecord conversation, ConversationTurnRecord turn, IReadOnlyList<MessageRecord> messages)
-        {
         }
     }
 }

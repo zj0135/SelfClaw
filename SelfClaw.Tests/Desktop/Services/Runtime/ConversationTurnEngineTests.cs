@@ -25,7 +25,7 @@ public sealed class ConversationTurnEngineTests
     {
         var runtime = new RecordingRuntime
         {
-            Events = [new RunStartedEvent("session", "model", null), new AssistantTextDeltaEvent("a", "hello "),
+            Events = [new RunStartedEvent("session", "model"), new AssistantTextDeltaEvent("a", "hello "),
                 new ToolCallStartedEvent("call", "read_file", "{}", ToolCallKind.Read),
                 new ToolCallCompletedEvent("call", ToolCallStatus.Completed, "read", "contents"),
                 new AssistantTextDeltaEvent("a", "world"),
@@ -104,14 +104,15 @@ public sealed class ConversationTurnEngineTests
     }
 
     [Fact]
-    public async Task Cli_uses_the_same_start_transaction_but_no_input_session()
+    public async Task Unsupported_execution_mode_fails_without_calling_runtime_or_title_generator()
     {
         var runtime = new RecordingRuntime { Events = [new RunCompletedEvent(RunCompletionStatus.Succeeded, "done")] };
         using var context = new Context(runtime);
-        await context.ExecuteAsync(AgentExecutionMode.Cli);
-        var request = runtime.Requests.Single().Should().BeOfType<CliChatTurnRequest>().Which;
-        request.TurnId.Should().Be(context.Turns.Finalizations.Single().Turn.Id);
-        request.Messages.Single().Id.Should().NotBe(request.TurnId);
+        var result = await context.ExecuteAsync(AgentExecutionMode.Cli);
+        result.ErrorMessage.Should().Contain("not supported");
+        result.Turn?.Status.Should().Be(ConversationTurnStatus.Failed);
+        runtime.Requests.Should().BeEmpty();
+        context.TitleStarter.Starts.Should().BeEmpty();
     }
 
     [Fact]
@@ -134,14 +135,6 @@ public sealed class ConversationTurnEngineTests
         context.Repository.ReadMessages = (_, _) => Task.FromResult<IReadOnlyList<MessageRecord>>(
             [new MessageRecord(Guid.NewGuid(), context.ConversationId, Guid.NewGuid(), 1, MessageRole.User, "earlier", MessageStatus.Sealed, now, now)]);
         await context.ExecuteAsync();
-        context.TitleStarter.Starts.Should().BeEmpty();
-    }
-
-    [Fact]
-    public async Task Cli_turns_do_not_kick_off_title_generation()
-    {
-        using var context = new Context(new RecordingRuntime { Events = [new RunCompletedEvent(RunCompletionStatus.Succeeded, "done")] });
-        await context.ExecuteAsync(AgentExecutionMode.Cli);
         context.TitleStarter.Starts.Should().BeEmpty();
     }
 
@@ -177,7 +170,7 @@ public sealed class ConversationTurnEngineTests
         await entered.Task;
         runtime.Requests.Should().BeEmpty();
         handle.Started.IsCompleted.Should().BeFalse();
-        var other = context.Runs.TryReserve(Guid.NewGuid(), AgentExecutionMode.Cli, DirectTurnOrigin.Interactive)
+        var other = context.Runs.TryReserve(Guid.NewGuid(), AgentExecutionMode.Direct, DirectTurnOrigin.Interactive)
             ?? throw new InvalidOperationException();
         context.Runs.Complete(other, false);
         release.SetResult();
@@ -253,11 +246,9 @@ public sealed class ConversationTurnEngineTests
             var approval = new DesktopToolApprovalHandler();
             var questions = new DesktopUserQuestionHandler();
             _activity = new(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
-            var root = Path.Combine(Path.GetTempPath(), "SelfClawTests", Guid.NewGuid().ToString("N"));
-            var settings = new DesktopSettingsJsonStore(StoragePathDefaults.Create(root, Path.Combine(root, "test.db"), Path.Combine(root, "secrets")));
             Engine = new(Turns, new(Turns, NullLogger<DesktopTurnFinalizer>.Instance),
                 new(Repository, Turns, Inputs, NullLogger<ConversationTurnRecorder>.Instance), runtime,
-                Sessions, Runs, _activity, approval, questions, ProgrammingSettingsTestFactory.Create(settings), Notifier,
+                Sessions, Runs, _activity, approval, questions, Notifier,
                 TitleStarter, NullLogger<ConversationTurnEngine>.Instance);
         }
         public Guid ConversationId { get; } = Guid.NewGuid();

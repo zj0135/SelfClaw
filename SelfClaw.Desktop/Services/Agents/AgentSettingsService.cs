@@ -42,12 +42,14 @@ internal sealed class AgentSettingsService
     public AgentDefinitionView CreateAgent(AgentEdit edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
+        if (edit.Mode != AgentExecutionMode.Direct)
+            throw new ArgumentException("Agent mode is invalid.", nameof(edit));
         DesktopAgentDefinition saved;
         lock (_mutationGate)
         {
             if (_agents.LoadAll().Any(agent => IdEquals(agent.Id, edit.Id)))
                 throw new InvalidOperationException($"Agent with id '{edit.Id}' already exists.");
-            saved = _agents.Save(new(edit.Id, edit.Name, edit.Description, edit.Mode, AgentRuntimeDefinition.SystemToolPolicy,
+            saved = _agents.Save(new(edit.Id, edit.Name, edit.Description, AgentExecutionMode.Direct, AgentRuntimeDefinition.SystemToolPolicy,
                 [], [], [], [], edit.Instructions, string.Empty, false, []));
         }
         NotifyChanged();
@@ -57,10 +59,12 @@ internal sealed class AgentSettingsService
     public AgentDefinitionView SaveAgent(AgentEdit edit)
     {
         ArgumentNullException.ThrowIfNull(edit);
+        if (edit.Mode != AgentExecutionMode.Direct)
+            throw new ArgumentException("Agent mode is invalid.", nameof(edit));
         DesktopAgentDefinition saved;
         lock (_mutationGate)
             saved = _agents.Save(FindAgent(edit.Id) with { Name = edit.Name, Description = edit.Description,
-                Mode = edit.Mode, Instructions = edit.Instructions });
+                Mode = AgentExecutionMode.Direct, Instructions = edit.Instructions });
         NotifyChanged();
         return CreateAgentView(saved);
     }
@@ -187,7 +191,7 @@ internal sealed class AgentSettingsService
     }
 
     private static AgentDefinitionView CreateAgentView(DesktopAgentDefinition agent) => new(agent.Id, agent.Name,
-        agent.Description, agent.Mode == AgentExecutionMode.Cli ? "cli" : "direct", agent.PluginIds, agent.SkillIds,
+        agent.Description, agent.Mode.ToString().ToLowerInvariant(), agent.PluginIds, agent.SkillIds,
         agent.McpServerIds, agent.SubagentIds, agent.Instructions, agent.IsBuiltIn, agent.Warnings);
 
     private static SubagentDefinitionView CreateSubagentView(SubagentDefinition subagent) => new(subagent.Id,

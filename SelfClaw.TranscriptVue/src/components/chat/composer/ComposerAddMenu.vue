@@ -52,7 +52,7 @@ async function requestAgents() {
 			.map((agent) => ({
 				id: agent.id,
 				name: agent.name || agent.id,
-				mode: agent.mode === 'cli' ? 'cli' : 'direct',
+				mode: 'direct',
 				description: typeof agent.description === 'string' ? agent.description : '',
 				isBuiltIn: Boolean(agent.isBuiltIn),
 				warnings: Array.isArray(agent.warnings) ? agent.warnings : [],
@@ -363,7 +363,7 @@ watch(() => effectiveAgentId.value, () => {
 							</span>
 						</span>
 						<span class="agent-item-mode">
-							{{ agent.mode === 'cli' ? 'CLI' : 'Direct' }}
+							Direct
 						</span>
 						<Check
 							class="agent-item-check"

@@ -43,7 +43,6 @@ internal sealed class ConversationInputTestHarness : IDisposable
         Runtime = runtime as ScriptedAgentChatRuntime ?? new ScriptedAgentChatRuntime();
         var activeRuntime = runtime ?? Runtime;
         Roots = new SqliteWorkspaceRepository(Fixture.Database);
-        var settings = new DesktopSettingsJsonStore(Fixture.Paths);
         var approval = new DesktopToolApprovalHandler();
         var questions = new DesktopUserQuestionHandler();
         _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
@@ -58,7 +57,7 @@ internal sealed class ConversationInputTestHarness : IDisposable
         Engine = new ConversationTurnEngine(Fixture.Turns,
             new DesktopTurnFinalizer(Fixture.Turns, NullLogger<DesktopTurnFinalizer>.Instance),
             new ConversationTurnRecorder(Fixture.Conversations, Fixture.Turns, Fixture.Inputs, NullLogger<ConversationTurnRecorder>.Instance),
-            activeRuntime, _sessions, Runs, _activity, approval, questions, ProgrammingSettingsTestFactory.Create(settings),
+            activeRuntime, _sessions, Runs, _activity, approval, questions,
             new ConversationCompletionNotifier(new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance)),
             new ConversationTitleService(new NoOpConversationTitleGenerator(), Fixture.Conversations, NullLogger<ConversationTitleService>.Instance),
             NullLogger<ConversationTurnEngine>.Instance);

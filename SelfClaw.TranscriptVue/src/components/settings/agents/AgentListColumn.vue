@@ -54,7 +54,7 @@ function itemIndex(item) {
 
 function subText(item) {
 	if (props.activeKind === 'agent') {
-		return `${item.mode === 'cli' ? 'CLI' : 'DIRECT'} · 绑定 ${bindingCount(item)} 项`;
+		return `DIRECT · 绑定 ${bindingCount(item)} 项`;
 	}
 	return `${item.toolPolicy} · ${item.maxRunSeconds}s`;
 }

@@ -19,7 +19,6 @@ internal static class SqliteSchema
         "tool_runs",
         "extension_packages",
         "mcp_server_configs",
-        "cli_agent_sessions",
         "subagent_tasks",
         "subagent_deliveries",
         "message_segments",
@@ -243,17 +242,6 @@ internal static class SqliteSchema
             last_checked_at_utc TEXT NULL,
             created_at_utc TEXT NOT NULL,
             updated_at_utc TEXT NOT NULL
-        );
-
-        CREATE TABLE cli_agent_sessions (
-            conversation_id TEXT NOT NULL,
-            agent_kind INTEGER NOT NULL,
-            session_id TEXT NOT NULL,
-            cost_baseline_usd_micros INTEGER NOT NULL DEFAULT 0,
-            created_at_utc TEXT NOT NULL,
-            updated_at_utc TEXT NOT NULL,
-            PRIMARY KEY(conversation_id, agent_kind),
-            FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
         );
 
         CREATE TABLE subagent_tasks (

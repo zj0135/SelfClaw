@@ -4,8 +4,8 @@ namespace SelfClaw.Core.Runtime;
 
 /// <summary>
 /// A single conversation turn's shared intent: which conversation and workspace it belongs to, the agent that
-/// runs it, and the message history. Mode-specific inputs (Direct model / approval, CLI agent / session) live on
-/// the <see cref="DirectChatTurnRequest"/> and <see cref="CliChatTurnRequest"/> subtypes so a caller never fills
+/// runs it, and the message history. Mode-specific inputs (for example Direct model / approval, or future external
+/// runtime parameters) live on concrete subtypes such as <see cref="DirectChatTurnRequest"/> so a caller never fills
 /// in fields the chosen runtime ignores. <see cref="Mode"/> selects the runtime adapter.
 /// </summary>
 public abstract record ChatTurnRequest(

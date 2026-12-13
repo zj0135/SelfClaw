@@ -8,7 +8,7 @@ import { useComposerMention } from '../../../composables/useComposerMention.js';
 const props = defineProps({
 	modelValue: { type: String, default: '' },
 	placeholder: { type: String, default: '' },
-	agentMode: { type: String, default: 'cli' },
+	agentMode: { type: String, default: 'direct' },
 	workspaceSelection: { type: Object, default: () => ({}) },
 	selectedAgentId: { type: String, default: '' },
 	selectedAgentName: { type: String, default: '' },
@@ -20,7 +20,7 @@ const emit = defineEmits(['update:modelValue', 'submit', 'paste']);
 const editorRef = ref(null);
 const popoverRef = ref(null);
 
-// `$` 技能只在 Direct 下有意义（CLI 自管技能，宿主不注入）；`@` 没有工作目录时仍打开，由弹层给出提示。
+// `$` 技能只在 Direct 下有意义；`@` 没有工作目录时仍打开，由弹层给出提示。
 const { open, kind, query, notify, close, dismiss, trigger } = useComposerMention({
 	isKindEnabled: (candidate) => candidate !== 'skill' || props.agentMode === 'direct',
 });

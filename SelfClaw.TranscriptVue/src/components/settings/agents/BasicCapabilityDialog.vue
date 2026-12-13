@@ -1,6 +1,6 @@
 <script setup>
 import { computed, reactive, watch } from 'vue';
-import { Check, ChevronDown, LoaderCircle, X, Bot } from 'lucide-vue-next';
+import { Check, LoaderCircle, X, Bot } from 'lucide-vue-next';
 
 const props = defineProps({
 	open: { type: Boolean, default: false },
@@ -10,7 +10,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'save']);
 
-const form = reactive({ name: '', description: '', mode: 'direct', instructions: '' });
+const form = reactive({ name: '', description: '', instructions: '' });
 
 watch(
 	() => props.agent,
@@ -18,7 +18,6 @@ watch(
 		if (agent) {
 			form.name = agent.name;
 			form.description = agent.description;
-			form.mode = agent.mode;
 			form.instructions = agent.instructions;
 		}
 	},
@@ -30,7 +29,6 @@ const isDirty = computed(() => {
 	return (
 		form.name !== props.agent.name ||
 		form.description !== props.agent.description ||
-		form.mode !== props.agent.mode ||
 		form.instructions !== props.agent.instructions
 	);
 });
@@ -40,7 +38,7 @@ function submit() {
 	emit('save', {
 		name: form.name.trim(),
 		description: form.description.trim(),
-		mode: form.mode,
+		mode: 'direct',
 		instructions: form.instructions,
 	});
 }
@@ -64,24 +62,11 @@ function submit() {
 
 				<div class="dialog-body scroll">
 					<div class="form-grid">
-						<div class="field">
+						<div class="field span-2">
 							<label class="fl" for="basic-name">
 								<span>代理名称</span>
 							</label>
 							<input id="basic-name" v-model="form.name" class="input" type="text" maxlength="120" />
-						</div>
-
-						<div class="field">
-							<label class="fl" for="basic-mode">
-								<span>运行模式</span>
-							</label>
-							<div class="select-wrap">
-								<select id="basic-mode" v-model="form.mode" aria-label="运行模式">
-									<option value="direct">Direct (进程内模型直接推理)</option>
-									<option value="cli">CLI (独立外部编程环境)</option>
-								</select>
-								<ChevronDown :size="15" :stroke-width="2" class="chev" aria-hidden="true" />
-							</div>
 						</div>
 
 						<div class="field span-2">
@@ -297,41 +282,6 @@ function submit() {
 	padding: 10px 12px;
 	line-height: 1.6;
 	resize: vertical;
-}
-
-.select-wrap {
-	position: relative;
-	width: 100%;
-}
-
-.select-wrap select {
-	width: 100%;
-	height: 38px;
-	padding: 0 34px 0 12px;
-	border: 1px solid var(--sc-line-2);
-	border-radius: 8px;
-	appearance: none;
-	background: var(--sc-panel);
-	color: var(--sc-text);
-	font-family: inherit;
-	font-size: var(--fs-13);
-	cursor: pointer;
-	outline: none;
-	transition: border-color 0.16s, box-shadow 0.16s;
-}
-
-.select-wrap select:focus {
-	border-color: var(--sc-acid);
-	box-shadow: 0 0 0 2px var(--sc-acid-soft);
-}
-
-.chev {
-	position: absolute;
-	top: 50%;
-	right: 12px;
-	color: var(--sc-faint);
-	pointer-events: none;
-	transform: translateY(-50%);
 }
 
 .dialog-foot {

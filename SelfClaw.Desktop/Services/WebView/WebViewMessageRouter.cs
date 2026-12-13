@@ -17,7 +17,6 @@ using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.Network;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Transcript;
@@ -35,7 +34,6 @@ internal sealed class WebViewMessageRouter : IDisposable
     private readonly AiProviderSettingsBridge _aiProviderSettingsBridge;
     private readonly ExtensionSettingsBridge _extensionSettingsBridge;
     private readonly AgentSettingsBridge _agentSettingsBridge;
-    private readonly ProgrammingAssistantSettingsBridge _programmingAssistantSettingsBridge;
     private readonly AppearanceSettingsBridge _appearanceSettingsBridge;
     private readonly DirectCompressionSettingsBridge _directCompressionSettingsBridge;
     private readonly WorkspaceToolsSettingsBridge _workspaceToolsSettingsBridge;
@@ -67,7 +65,6 @@ internal sealed class WebViewMessageRouter : IDisposable
         AiProviderSettingsBridge aiProviderSettingsBridge,
         ExtensionSettingsBridge extensionSettingsBridge,
         AgentSettingsBridge agentSettingsBridge,
-        ProgrammingAssistantSettingsBridge programmingAssistantSettingsBridge,
         AppearanceSettingsBridge appearanceSettingsBridge,
         DirectCompressionSettingsBridge directCompressionSettingsBridge,
         WorkspaceToolsSettingsBridge workspaceToolsSettingsBridge,
@@ -92,7 +89,6 @@ internal sealed class WebViewMessageRouter : IDisposable
         _aiProviderSettingsBridge = aiProviderSettingsBridge;
         _extensionSettingsBridge = extensionSettingsBridge;
         _agentSettingsBridge = agentSettingsBridge;
-        _programmingAssistantSettingsBridge = programmingAssistantSettingsBridge;
         _appearanceSettingsBridge = appearanceSettingsBridge;
         _directCompressionSettingsBridge = directCompressionSettingsBridge;
         _workspaceToolsSettingsBridge = workspaceToolsSettingsBridge;
@@ -318,9 +314,6 @@ internal sealed class WebViewMessageRouter : IDisposable
             case "get-git-state":
             case var name when name.StartsWith("git-", StringComparison.Ordinal):
                 response = _gitWorkspaceBridge is null ? null : await _gitWorkspaceBridge.TryHandleAsync(type, payload, cancellationToken); break;
-            case "scan-programming-clis" or "get-programming-assistant-settings" or "select-programming-cli" or
-                 "select-programming-model" or "select-programming-reasoning" or "test-programming-cli":
-                response = await _programmingAssistantSettingsBridge.TryHandleAsync(type, payload, cancellationToken); break;
             case "get-workspace-selection" or "select-workspace-root" or "browse-workspace-folder" or
                  "delete-workspace-root" or "workspace-tree/list":
                 response = await _workspaceSelectionBridge.TryHandleAsync(type, payload, ownerHandle, cancellationToken); break;
@@ -434,9 +427,6 @@ internal sealed class WebViewMessageRouter : IDisposable
                 return null;
             case "clear-conversations":
                 await DeleteConversationsAsync(payload);
-                return null;
-            case "select-composer-mode":
-                await _viewModel.SelectComposerModeAsync(ReadOptionalString(payload, "mode"));
                 return null;
             case "select-agent":
                 await _viewModel.SelectAgentAsync(ReadOptionalString(payload, "agentId"));

@@ -54,7 +54,7 @@ describe('ComposerAddMenu agent and skill flyouts', () => {
 		bridge.requestLatest.mockResolvedValue({
 			agents: [
 				{ id: 'build', name: 'build', mode: 'direct' },
-				{ id: 'code-review', name: 'Code Reviewer', mode: 'cli' },
+				{ id: 'code-review', name: 'Code Reviewer', mode: 'direct' },
 			],
 		});
 

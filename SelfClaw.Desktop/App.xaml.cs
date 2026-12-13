@@ -10,7 +10,6 @@ using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Network;
 using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.SingleInstance;
@@ -114,7 +113,6 @@ public sealed partial class App : System.Windows.Application
             Log.Information("SelfClaw starting. LogsDirectory={LogsDirectory}", _storagePaths.LogsDirectory);
 
             await _host.Services.InitializeSelfClawInfrastructureAsync();
-            await _host.Services.GetRequiredService<ProgrammingAssistantSettingsService>().GetCurrentAsync();
             // 必须在窗口显示之前：MainWindow.OnSourceInitialized 要同步读缓存来定标题栏明暗，
             // 晚一步深色用户就会看到标题栏先白一下。
             await _host.Services.GetRequiredService<AppearanceSettingsService>().GetAsync();

@@ -6,7 +6,7 @@ namespace SelfClaw.Core.Runtime;
 /// <summary>
 /// A turn routed to the in-process Direct runtime. Carries the provider model selection, the workspace-tool
 /// approval policy, and the tool executions of the conversation's prior turns (so the prompt can replay
-/// structured tool calls). The CLI agent / session inputs do not apply here and are absent by construction.
+/// structured tool calls). External runtime inputs do not apply here and are absent by construction.
 /// </summary>
 public sealed record DirectChatTurnRequest(
     Guid TurnId,

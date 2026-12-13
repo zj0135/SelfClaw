@@ -305,10 +305,6 @@ public sealed class DesktopAgentDefinitionService
             ReadList(document, "disabledMcpServers", warnings),
             NormalizeExtensionId);
         var subagentIds = NormalizeSubagentIds(ReadList(document, "subagents", warnings), warnings);
-        if (mode == AgentExecutionMode.Cli && subagentIds.Count > 0)
-        {
-            warnings.Add("CLI agents cannot delegate to Subagents; the configured allowlist will not be exposed.");
-        }
 
         return new AgentParseResult(
             string.IsNullOrWhiteSpace(name) ? agentId : name.Trim(),
@@ -389,15 +385,11 @@ public sealed class DesktopAgentDefinitionService
     private static AgentExecutionMode ParseMode(string value, ICollection<string> warnings)
     {
         var normalized = value.Trim();
-        if (string.Equals(normalized, "plan", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(normalized, "plan", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(normalized, "cli", StringComparison.OrdinalIgnoreCase))
         {
-            warnings.Add("Mode 'plan' is no longer supported. Using 'direct'.");
+            warnings.Add($"Mode '{normalized.ToLowerInvariant()}' is no longer supported. Using 'direct'.");
             return AgentExecutionMode.Direct;
-        }
-
-        if (string.Equals(normalized, "cli", StringComparison.OrdinalIgnoreCase))
-        {
-            return AgentExecutionMode.Cli;
         }
 
         if (!string.IsNullOrWhiteSpace(normalized) &&
@@ -414,6 +406,7 @@ public sealed class DesktopAgentDefinitionService
         {
             Name = string.IsNullOrWhiteSpace(definition.Name) ? definition.Id : definition.Name.Trim(),
             Description = definition.Description.Trim(),
+            Mode = AgentExecutionMode.Direct,
             ToolPolicy = NormalizeToolPolicy(definition.ToolPolicy),
             PluginIds = NormalizeIdentifiers(definition.PluginIds, NormalizeExtensionId),
             SkillIds = NormalizeIdentifiers(definition.SkillIds, NormalizeSkillId),
@@ -484,7 +477,7 @@ public sealed class DesktopAgentDefinitionService
         => $"\"{(value ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
 
     private static string ToModeId(AgentExecutionMode mode)
-        => mode == AgentExecutionMode.Cli ? "cli" : "direct";
+        => mode == AgentExecutionMode.Direct ? "direct" : mode.ToString().ToLowerInvariant();
 
     private static string NormalizeInstructions(string? instructions)
         => string.IsNullOrWhiteSpace(instructions)

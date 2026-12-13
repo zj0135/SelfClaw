@@ -19,7 +19,7 @@ export function clearPendingConversation(id) {
 export function useChatTranscript(scroll) {
 	const state = reactive({
 		items: [], selectedConversationId: null, isBusy: false, isContinuation: false,
-		agentMode: 'cli', selectedAgentId: '', selectedAgentName: '', capabilityRevision: 0,
+		agentMode: 'direct', selectedAgentId: '', selectedAgentName: '', capabilityRevision: 0,
 		activityText: '', toolPermissionMode: 'require-approval', usage: null, todo: null,
 	});
 
@@ -53,7 +53,7 @@ export function useChatTranscript(scroll) {
 		state.isBusy = Boolean(payload.isBusy);
 		state.isContinuation = Boolean(payload.isContinuation);
 		state.activityText = payload.activityText || '';
-		state.agentMode = payload.agentMode || 'cli';
+		state.agentMode = payload.agentMode || 'direct';
 		state.selectedAgentId = payload.selectedAgentId || '';
 		state.selectedAgentName = payload.selectedAgentName || '';
 		state.capabilityRevision = Number(payload.capabilityRevision) || 0;

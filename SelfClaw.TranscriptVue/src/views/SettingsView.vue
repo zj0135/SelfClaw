@@ -4,7 +4,6 @@ import {
 	Settings2,
 	Server,
 	Layers,
-	Code2,
 	Bot,
 	Puzzle,
 	ChartColumn,
@@ -29,7 +28,6 @@ const navGroups = [
 		items: [
 			{ id: 'providers', label: 'AI 服务商', en: 'PROVIDERS', icon: Server },
 			{ id: 'models', label: '模型管理', en: 'MODELS', icon: Layers },
-			{ id: 'coding-assistant', label: '编程助手', en: 'ASSISTANT', icon: Code2 },
 			{ id: 'agents', label: '代理助手', en: 'AGENTS', icon: Bot },
 		],
 	},
@@ -61,7 +59,6 @@ const componentMap = markRaw({
 	sys: defineAsyncComponent(() => import('../components/settings/SystemSettings.vue')),
 	providers: defineAsyncComponent(() => import('../components/settings/providers/AIProviders.vue')),
 	models: defineAsyncComponent(() => import('../components/settings/models/ModelManagement.vue')),
-	'coding-assistant': defineAsyncComponent(() => import('../components/settings/programming/ProgrammingAssistant.vue')),
 	agents: defineAsyncComponent(() => import('../components/settings/agents/AgentSettingsPanel.vue')),
 	plugins: defineAsyncComponent(() => import('../components/settings/extensions/ExtensionSettingsPanel.vue')),
 	about: defineAsyncComponent(() => import('../components/settings/About.vue')),

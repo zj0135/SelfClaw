@@ -281,7 +281,7 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 
 ### 阶段 C0：宿主侧分层解耦（前置，见 [宿主架构解耦与分层重构设计](host-modularization-design.md)）
 
-- 在不改变 Direct / CLI / Provider 业务行为的前提下，先完成宿主侧五层拆分：`SelfClaw.Platform.Windows`（剥离 `Infrastructure` 与 `Desktop` 中的 Windows 专属能力，`Infrastructure` 降回纯 `net10.0`）→ `SelfClaw.Application`（收拢应用编排、队列、子代理、自动化、生图工作台等）→ `SelfClaw.Presentation`（拆分并独立强类型 ViewModel 与不可变呈现契约）→ 极薄 `SelfClaw.Desktop`（WPF + WebView2 壳与薄 Bridge）。
+- 在主动裁撤桌面宠物与旧 CLI 子进程实现（SQLite schema 升版至 v34，仅保留外部运行时接口骨架待后续 ACP）且保持 Direct / Provider 其余业务行为不变的前提下，先完成宿主侧五层拆分：`SelfClaw.Platform.Windows`（剥离 `Infrastructure` 与 `Desktop` 中的 Windows 专属能力，`Infrastructure` 降回纯 `net10.0`）→ `SelfClaw.Application`（收拢应用编排、队列、子代理、自动化、生图工作台等）→ `SelfClaw.Presentation`（拆分并独立强类型 ViewModel 与不可变呈现契约）→ 极薄 `SelfClaw.Desktop`（WPF + WebView2 壳与薄 Bridge）。
 - 阶段 C0 完成后再推进下述内核接入阶段（阶段 D 与阶段 C，顺序按宿主分层设计文档执行，均需独立验证与审批）。
 
 ### 阶段 C：接入 SelfClaw 适配层
@@ -297,7 +297,7 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 - 宿主选择/解密模型并创建 LlmConnection/LlmModel；把客户端租约接入 AgentCore。
 - 宿主消费内置提供商，通过 ILlmProvider 补充自定义接入、必要的网关 quirk 和代理 transport；验证实际提供商参数与日志政策。
 - 删除旧 provider 适配和重复配置解释逻辑。
-- 完成桌面冒烟及完整 publish 文件夹验证。数据库保持 v33，不迁移、不回填。
+- 完成桌面冒烟及完整 publish 文件夹验证。数据库保持 v34，不迁移、不回填。
 
 阶段 B 的普通调用示例先于大规模文件迁移落地，以真实可用的 API 校验设计。工作量应在契约与上下文扩展具体化后估算，本稿不继续沿用旧文件搬迁方案的天数。
 

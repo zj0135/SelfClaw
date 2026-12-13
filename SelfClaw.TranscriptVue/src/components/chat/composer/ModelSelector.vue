@@ -1,47 +1,28 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Check, ChevronRight, Layers, Terminal } from 'lucide-vue-next';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Check, ChevronRight, Layers } from 'lucide-vue-next';
 import { useComposerModelSelection } from '../../../composables/useComposerModelSelection.js';
 import { useHostBridge } from '../../../composables/hostBridge.js';
-import { defaultCliModel as defaultModel } from '../../../composables/useProgrammingAssistantSelection.js';
 
 const props = defineProps({
-	executionMode: {
-		type: String,
-		default: 'cli',
-	},
 	align: {
 		type: String,
 		default: 'start',
 	},
 });
 
-const emit = defineEmits(['update:agent', 'update:model', 'update:reasoning']);
+const emit = defineEmits(['update:model']);
 
 const {
-	selectedMode,
-	isDirect,
 	loaded,
 	loadError,
-	models,
-	reasoningLevels,
-	hasReasoning,
 	pending,
-	detectedAgents,
-	selectedCliId,
-	selectedAgent,
-	activeModel,
-	activeReasoning,
 	directModels,
 	activeDirectModelProfileId,
 	selectedDirectModel,
-	requestActiveSource,
-	pickMode,
-	pickAgent,
+	requestDirectModels,
 	pickDirectModel: saveDirectModel,
-	pickModel: saveModel,
-	pickReasoning: saveReasoning,
-} = useComposerModelSelection(() => props.executionMode, emit);
+} = useComposerModelSelection(emit);
 
 const bridge = useHostBridge();
 const modelConfigurations = ref({});
@@ -125,12 +106,6 @@ async function setDirectModelReasoning(directModel, level) {
 	activeFlyoutModel.value = null;
 }
 
-async function pickCliReasoningAndSelect(model, level) {
-	await saveModel(model);
-	await saveReasoning(level);
-	activeFlyoutModel.value = null;
-}
-
 function updatePlacement() {
 	const rect = rootRef.value?.getBoundingClientRect();
 	if (!rect) return;
@@ -143,15 +118,11 @@ function updatePlacement() {
 
 const modelLabel = computed(() => {
 	if (!loaded.value) return '加载中…';
-	if (isDirect.value) {
-		return selectedDirectModel.value?.name || '未选择提供商模型';
-	}
-	if (!selectedAgent.value) return '未选择 CLI';
-	return activeModel.value === defaultModel ? selectedAgent.value.name : activeModel.value;
+	return selectedDirectModel.value?.name || '未选择提供商模型';
 });
 
 const triggerTitle = computed(() => {
-	if (isDirect.value && selectedDirectModel.value) {
+	if (selectedDirectModel.value) {
 		const reasoning = getModelReasoning(selectedDirectModel.value);
 		const reasoningText = reasoning ? ` (${formatReasoning(reasoning)})` : '';
 		return `模型选择：${selectedDirectModel.value.providerName} · ${selectedDirectModel.value.name}${reasoningText}`;
@@ -170,11 +141,9 @@ function togglePanel() {
 	nextTick(updatePlacement);
 
 	if (!loaded.value) {
-		requestActiveSource();
+		requestDirectModels();
 	}
-	if (isDirect.value) {
-		loadModelConfigurations();
-	}
+	loadModelConfigurations();
 }
 
 function closePanel() {
@@ -184,11 +153,6 @@ function closePanel() {
 
 async function pickDirectModel(model) {
 	await saveDirectModel(model);
-	closePanel();
-}
-
-async function pickModel(model) {
-	await saveModel(model);
 	closePanel();
 }
 
@@ -256,7 +220,7 @@ function onKeydown(e) {
 onMounted(() => {
 	document.addEventListener('click', onDocClick);
 	document.addEventListener('keydown', onKeydown);
-	requestActiveSource();
+	requestDirectModels();
 	loadModelConfigurations();
 });
 
@@ -264,12 +228,6 @@ onBeforeUnmount(() => {
 	if (flyoutLeaveTimer) clearTimeout(flyoutLeaveTimer);
 	document.removeEventListener('click', onDocClick);
 	document.removeEventListener('keydown', onKeydown);
-});
-
-watch(isDirect, () => {
-	activeFlyoutModel.value = null;
-	requestActiveSource();
-	if (isDirect.value) loadModelConfigurations();
 });
 </script>
 
@@ -285,8 +243,7 @@ watch(isDirect, () => {
 			@click.stop="togglePanel"
 		>
 			<span class="model-badge" aria-hidden="true">
-				<img v-if="!isDirect && selectedAgent?.iconSrc" class="model-badge-img" :src="selectedAgent.iconSrc" alt="" />
-				<Layers v-else :size="15" :stroke-width="1.8" />
+				<Layers :size="15" :stroke-width="1.8" />
 			</span>
 			<span class="model-name">{{ modelLabel }}</span>
 		</button>
@@ -301,18 +258,10 @@ watch(isDirect, () => {
 			role="dialog"
 			aria-label="模型选择"
 		>
-			<!-- 模式切换：轻量胶囊 -->
-			<div class="pop-header">
-				<div class="seg" role="tablist" aria-label="执行模式">
-					<button type="button" class="seg-btn" :aria-pressed="!isDirect ? 'true' : 'false'" @click="pickMode('cli')">本地 CLI</button>
-					<button type="button" class="seg-btn" :aria-pressed="isDirect ? 'true' : 'false'" @click="pickMode('direct')">提供商</button>
-				</div>
-			</div>
-
 			<p v-if="loadError" class="model-hint model-hint--error" role="alert">{{ loadError }}</p>
 
-			<!-- 提供商直接模式模型列表（图三风格） -->
-			<div v-if="isDirect" class="models-list" role="listbox" aria-label="提供商模型列表">
+			<!-- 提供商模型列表 -->
+			<div class="models-list" role="listbox" aria-label="提供商模型列表">
 				<div v-if="loaded && !directModels.length" class="model-hint">没有已启用模型，请在「设置 → AI 服务商」启用连接与模型。</div>
 				<div
 					v-for="dm in directModels"
@@ -350,47 +299,6 @@ watch(isDirect, () => {
 				</div>
 			</div>
 
-			<!-- CLI 模式模型列表 -->
-			<div v-else class="models-list" role="listbox" aria-label="CLI 代理与模型">
-				<div v-if="detectedAgents.length > 1" class="cli-agents-bar" role="tablist" aria-label="CLI 工具">
-					<button
-						v-for="agent in detectedAgents"
-						:key="agent.id"
-						type="button"
-						class="cli-agent-chip"
-						:class="{ active: selectedCliId === agent.id }"
-						@click="pickAgent(agent)"
-					>
-						{{ agent.name }}
-					</button>
-				</div>
-				<div
-					v-for="m in models"
-					:key="m"
-					class="model-row"
-					:class="{
-						active: activeModel === m,
-						hovered: activeFlyoutModel === m,
-					}"
-					role="option"
-					:aria-selected="activeModel === m ? 'true' : 'false'"
-					@mouseenter="onRowHover(m, $event)"
-					@mouseleave="onRowLeave"
-					@click="pickModel(m)"
-				>
-					<div class="model-row-left">
-						<span class="model-row-title">{{ m }}</span>
-					</div>
-					<div class="model-row-right">
-						<span v-if="activeModel === m && activeReasoning" class="reasoning-tag">
-							{{ formatReasoning(activeReasoning) }}
-						</span>
-						<ChevronRight v-if="reasoningLevels.length" :size="12" class="reasoning-arrow" aria-hidden="true" />
-						<Check class="model-row-check" :class="{ visible: activeModel === m }" :size="14" :stroke-width="2.4" aria-hidden="true" />
-					</div>
-				</div>
-			</div>
-
 			<!-- 悬停飞出思考等级子菜单（图三右侧风格：Low / Medium / High） -->
 			<div
 				v-show="activeFlyoutModel"
@@ -402,7 +310,7 @@ watch(isDirect, () => {
 				@mouseleave="onFlyoutLeave"
 			>
 				<div class="thinking-flyout-head">思考等级</div>
-				<template v-if="isDirect && activeFlyoutModel?.modelProfileId">
+				<template v-if="activeFlyoutModel?.modelProfileId">
 					<button
 						v-for="opt in DIRECT_REASONING_OPTIONS"
 						:key="opt.id"
@@ -419,19 +327,6 @@ watch(isDirect, () => {
 							class="thinking-check"
 							aria-hidden="true"
 						/>
-					</button>
-				</template>
-				<template v-else-if="!isDirect && reasoningLevels.length">
-					<button
-						v-for="level in reasoningLevels"
-						:key="level"
-						type="button"
-						class="thinking-item"
-						:class="{ active: activeReasoning === level }"
-						@click.stop="pickCliReasoningAndSelect(activeFlyoutModel, level)"
-					>
-						<span>{{ formatReasoning(level) }}</span>
-						<Check v-if="activeReasoning === level" :size="13" :stroke-width="2.4" class="thinking-check" aria-hidden="true" />
 					</button>
 				</template>
 			</div>
@@ -492,13 +387,6 @@ watch(isDirect, () => {
 .composer-model:hover .model-badge,
 .composer-model[aria-expanded='true'] .model-badge {
 	color: var(--text);
-}
-
-.model-badge-img {
-	display: block;
-	width: 15px;
-	height: 15px;
-	object-fit: contain;
 }
 
 .model-name {
@@ -576,42 +464,6 @@ watch(isDirect, () => {
 	}
 }
 
-/* 顶部模式切换 */
-.pop-header {
-	margin-bottom: 5px;
-	padding: 2px 2px 4px;
-}
-
-.seg {
-	display: grid;
-	grid-template-columns: 1fr 1fr;
-	gap: 2px;
-	padding: 2px;
-	border: 1px solid var(--border);
-	border-radius: 8px;
-	background: var(--bg-canvas);
-}
-
-.seg-btn {
-	height: 24px;
-	border: 0;
-	border-radius: 6px;
-	background: transparent;
-	color: var(--muted);
-	font: 500 11.5px/1 inherit;
-	cursor: pointer;
-	transition:
-		background 0.15s,
-		color 0.15s,
-		box-shadow 0.15s;
-}
-
-.seg-btn[aria-pressed='true'] {
-	background: var(--panel);
-	color: var(--text-strong);
-	box-shadow: 0 1px 3px rgba(var(--shadow-ink), 0.1);
-}
-
 .model-hint {
 	margin: 6px 8px;
 	color: var(--muted-soft);
@@ -621,31 +473,6 @@ watch(isDirect, () => {
 
 .model-hint--error {
 	color: var(--err-text);
-}
-
-/* CLI 工具切换条 */
-.cli-agents-bar {
-	display: flex;
-	gap: 4px;
-	padding: 0 4px 6px;
-	border-bottom: 1px solid var(--border);
-	margin-bottom: 4px;
-}
-
-.cli-agent-chip {
-	padding: 2px 7px;
-	border: 0;
-	border-radius: 5px;
-	background: transparent;
-	color: var(--muted);
-	font-size: 11px;
-	cursor: pointer;
-}
-
-.cli-agent-chip.active {
-	background: var(--panel-soft);
-	color: var(--text);
-	font-weight: 600;
 }
 
 /* ===== 模型列表（图三设计） ===== */

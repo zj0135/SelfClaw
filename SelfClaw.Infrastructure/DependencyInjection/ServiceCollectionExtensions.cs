@@ -7,12 +7,6 @@ using SelfClaw.Core.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Infrastructure.Agents.Cli;
-using SelfClaw.Infrastructure.Agents.Cli.Adapters;
-using SelfClaw.Infrastructure.Agents.Cli.Adapters.Abstractions;
-using SelfClaw.Infrastructure.Agents.Cli.Process;
-using SelfClaw.Infrastructure.Agents.Cli.Session;
-using SelfClaw.Infrastructure.Agents.Cli.Session.Abstractions;
 using SelfClaw.Infrastructure.Agents.Conversations;
 using SelfClaw.Infrastructure.Agents.Runtime;
 using SelfClaw.Infrastructure.AiProviders;
@@ -35,7 +29,6 @@ using SelfClaw.Infrastructure.Git;
 using SelfClaw.Infrastructure.Network;
 using SelfClaw.Infrastructure.Security;
 using SelfClaw.Infrastructure.Tools.Workspace;
-using SelfClaw.Infrastructure.Agents.Cli.Process.Abstractions;
 using SelfClaw.Infrastructure.Agents.Runtime.Abstractions;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
@@ -241,17 +234,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<WorkspaceAgentToolset>();
         services.AddSingleton<TodoToolset>();
         services.AddSingleton<AskUserToolset>();
-        services.AddSingleton<CliCommandResolver>();
-        services.AddSingleton<ICliAgentProcessHost, CliAgentProcessHost>();
-        services.AddSingleton<ICliAgentAdapter, ClaudeCliAgentAdapter>();
-        services.AddSingleton<ICliAgentAdapter, CodexCliAgentAdapter>();
-        services.AddSingleton<ICliAgentAdapter, OpenCodeCliAgentAdapter>();
-        services.AddSingleton<CliAgentAdapterRegistry>();
-        services.AddSingleton<ICliAgentSessionStore, SqliteCliAgentSessionStore>();
-        services.AddSingleton<CliAgentChatRuntime>();
         services.AddSingleton<DirectAgentChatRuntime>();
-        services.AddSingleton<IAgentRuntimeAdapter>(serviceProvider =>
-            serviceProvider.GetRequiredService<CliAgentChatRuntime>());
         services.AddSingleton<IAgentRuntimeAdapter>(serviceProvider =>
             serviceProvider.GetRequiredService<DirectAgentChatRuntime>());
         services.AddSingleton<IAgentChatRuntime>(serviceProvider =>

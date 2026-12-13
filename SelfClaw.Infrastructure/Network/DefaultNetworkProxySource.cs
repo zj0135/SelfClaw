@@ -5,8 +5,7 @@ namespace SelfClaw.Infrastructure.Network;
 
 /// <summary>
 /// Default source used until a host supplies its settings-backed one: every request connects directly, the
-/// same exit as a fresh install. Public because the desktop host also launches child processes of its own
-/// (the CLI probe) and has to fall back the same way.
+/// same exit as a fresh install. Public so host-side callers can share the same fallback behavior.
 /// </summary>
 public sealed class DefaultNetworkProxySource : INetworkProxySource
 {

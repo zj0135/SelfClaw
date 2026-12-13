@@ -201,11 +201,11 @@ it('toggles the single button between stop and send while a Direct turn is busy'
 	expect(wrapper.find('[aria-label="发送"]').exists()).toBe(false);
 });
 
-it('never turns the CLI stop button into a submit and keeps steering out of the composer', async () => {
+it('never turns a non-queueable stop button into a submit and keeps steering out of the composer', async () => {
 	const wrapper = attach(ComposerPanel, {
 		busy: true, queueable: false, stoppable: true,
 	});
-	await typeIntoEditor(wrapper, 'cli busy text');
+	await typeIntoEditor(wrapper, 'busy text');
 	expect(wrapper.find('[aria-label="发送"]').exists()).toBe(false);
 	expect(wrapper.find('[aria-label="调整当前任务"]').exists()).toBe(false);
 	expect(wrapper.find('[aria-label="停止生成"]').exists()).toBe(true);

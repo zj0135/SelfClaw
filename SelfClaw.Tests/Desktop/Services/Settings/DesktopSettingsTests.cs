@@ -2,11 +2,8 @@ using SelfClaw.Desktop.Services.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;
-using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Appearance.Models;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
-using SelfClaw.Desktop.Services.ProgrammingAssistant.Models;
 using SelfClaw.Infrastructure.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Settings;
@@ -30,7 +27,7 @@ public sealed class DesktopSettingsTests : IDisposable
         await FluentActions.Awaiting(() => store.WriteNodeAsync("appearance", "dark", options, cancellation.Token))
             .Should().ThrowAsync<OperationCanceledException>();
         (await File.ReadAllBytesAsync(SettingsPath)).Should().Equal(before);
-        await store.WriteNodeAsync("programming_assistant", "codex");
+        await store.WriteNodeAsync("workspace_tools", "powershell");
         using var result = JsonDocument.Parse(await File.ReadAllTextAsync(SettingsPath));
         result.RootElement.EnumerateObject().Should().HaveCount(3);
         result.RootElement.GetProperty("appearance").GetString().Should().Be("light");
@@ -72,25 +69,6 @@ public sealed class DesktopSettingsTests : IDisposable
         using var result = JsonDocument.Parse(await File.ReadAllTextAsync(SettingsPath));
         result.RootElement.EnumerateObject().Should().HaveCount(24);
         for (var i = 0; i < 24; i++) result.RootElement.GetProperty($"feature-{i}").GetInt32().Should().Be(i);
-    }
-
-    [Fact]
-    public async Task Failed_cli_save_preserves_confirmed_invocation()
-    {
-        var store = CreateStore();
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            Converters = { new JsonStringEnumConverter() } };
-        await store.WriteNodeAsync("programming_assistant", new ProgrammingAssistantSettings
-        {
-            HasScanned = true, SelectedCliId = "codex", SelectedModel = "model-a",
-            Tools = [new DetectedProgrammingCli("codex", CliAgentKind.Codex, "Codex", "OpenAI", "1.0", ["model-a", "model-b"], ["high"])]
-        }, options);
-        var service = SelfClaw.Tests.TestDoubles.ProgrammingSettingsTestFactory.Create(store);
-        await service.GetCurrentAsync();
-        using (var locked = new FileStream(SettingsPath, FileMode.Open, FileAccess.Read, FileShare.Read))
-            await FluentActions.Awaiting(() => service.SelectModelAsync("model-b")).Should().ThrowAsync<IOException>();
-        (await service.GetSelectedInvocationAsync())?.Model.Should().Be("model-a");
-        (await SelfClaw.Tests.TestDoubles.ProgrammingSettingsTestFactory.Create(CreateStore()).GetSelectedInvocationAsync())?.Model.Should().Be("model-a");
     }
 
     public void Dispose()

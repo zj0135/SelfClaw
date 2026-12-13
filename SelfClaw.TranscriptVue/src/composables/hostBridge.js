@@ -87,7 +87,7 @@ export function createHostBridge(webview = window.chrome?.webview) {
 
 	// 同一 key 上发起新请求时，上一个未决请求立即以 SupersededError 作废，
 	// 调用方 await 时只会拿到最新一次的回包。key 可用固定串（全局 latest-wins）
-	// 或业务标识（如 CLI id，形成 per-key latest-wins）。
+	// 或业务标识（形成 per-key latest-wins）。
 	function requestLatest(key, type, payload = {}, options) {
 		const previousId = latestRequestIds.get(key);
 		if (previousId) {
@@ -166,8 +166,8 @@ export function createHostBridge(webview = window.chrome?.webview) {
 		}
 
 		// 按 requestId 关联未决请求即可——requestId 由本模块单调生成、全局唯一，
-		// 宿主原样回显。回包的 type 允许与请求 type 不同（如 get-programming-assistant-settings
-		// 的回包 type 是 programming-assistant-settings），故不参与关联判断。
+		// 宿主原样回显。回包的 type 允许与请求 type 不同（如 send-prompt 的回包 type
+		// 是 prompt-submission），故不参与关联判断。
 		// 无匹配 requestId（含不带 requestId 的广播）一律视为宿主主动推送。
 		const requestId = payload.requestId;
 		if (requestId && pendingRequests.has(requestId)) {

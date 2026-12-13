@@ -69,10 +69,10 @@ it('queues a Direct submission while a turn is busy', async () => {
 	expect(accept).toHaveBeenCalledOnce();
 });
 
-it('still blocks a busy CLI submission', async () => {
-	const { composer, bridge } = createComposer({ isBusy: true, agentMode: 'cli' });
+it('blocks a busy non-Direct submission', async () => {
+	const { composer, bridge } = createComposer({ isBusy: true, agentMode: 'external' });
 	const accept = vi.fn();
-	await composer.submit({ prompt: 'cli busy', accept });
+	await composer.submit({ prompt: 'external busy', accept });
 	expect(bridge.request).not.toHaveBeenCalled();
 	expect(accept).not.toHaveBeenCalled();
 });

@@ -27,7 +27,7 @@ public sealed class SubagentActivityServiceTests
         await context.Service.ListAsync(new SubagentActivityQuery(task.ParentConversationId));
         var listReads = context.Reader.ListReads;
         var detailReads = context.Reader.DetailReads;
-        await runtime.EmitAsync(new RunStartedEvent("child", "actual model", null));
+        await runtime.EmitAsync(new RunStartedEvent("child", "actual model"));
         await runtime.EmitAsync(new AssistantThinkingDeltaEvent("thinking", "analysis \n "));
         await runtime.EmitAsync(new AssistantTextDeltaEvent("text", "answer"));
         await runtime.EmitAsync(new ToolCallStartedEvent("call-1", "read_file", "{}", ToolCallKind.Read, ToolSourceKind.BuiltIn));

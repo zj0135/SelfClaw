@@ -155,8 +155,8 @@ test('held items stay blocking after resume and retry reuses the same input', as
     expect(await queuedItemIds(page)).toEqual([inputId]);
 });
 
-test('a busy CLI turn never offers queue or adjustment actions', async ({ page }) => {
-    await page.evaluate(() => window.queueFixture.transcript({ agentMode: 'cli' }));
+test('a busy non-Direct turn never offers queue or adjustment actions', async ({ page }) => {
+    await page.evaluate(() => window.queueFixture.transcript({ agentMode: 'external' }));
     await expect(page.getByRole('button', { name: '停止生成', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: '调整当前任务', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: '加入队列', exact: true })).toHaveCount(0);

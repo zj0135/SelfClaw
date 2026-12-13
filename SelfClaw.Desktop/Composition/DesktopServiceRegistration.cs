@@ -25,8 +25,6 @@ using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.ImageGeneration;
 using SelfClaw.Desktop.Services.Network;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
-using SelfClaw.Desktop.Services.ProgrammingAssistant.Models;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.Runtime;
@@ -144,11 +142,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<IWorkspaceFolderPicker, WpfWorkspaceFolderPicker>();
         services.AddSingleton<IImageFilePicker, WpfImageFilePicker>();
         services.AddSingleton<AttachmentBridge>();
-        services.AddSingleton<CliProbeProcess>();
-        services.AddSingleton<SelfClaw.Desktop.Services.ProgrammingAssistant.Abstractions.IProgrammingCliDiscovery, ProgrammingCliDiscovery>();
-        services.AddSingleton<ProgrammingAssistantSettingsService>();
-        services.AddHostedService<ProgrammingCliDiscoveryHost>();
-        services.AddSingleton<ProgrammingAssistantSettingsBridge>();
         services.AddSingleton<AppearanceSettingsService>();
         services.AddSingleton<AppearanceSettingsBridge>();
         services.AddSingleton<DirectCompressionSettingsService>();
@@ -175,7 +168,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<SystemTrayService>();
         services.AddSingleton(services => new MainWindowViewModel(
             services.GetRequiredService<IConversationRepository>(),
-            services.GetRequiredService<ConversationTurnEngine>(),
             services.GetRequiredService<ConversationRunCoordinator>(),
             services.GetRequiredService<IConversationInputCoordinator>(),
             services.GetRequiredService<ConversationSessionCoordinator>(),
@@ -183,7 +175,6 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<TranscriptPublisher>(),
             services.GetRequiredService<AgentSettingsService>(),
             services.GetRequiredService<IExtensionStateChangeNotifier>(),
-            services.GetRequiredService<DesktopSettingsJsonStore>(),
             services.GetRequiredService<ConversationWorkspaceService>(),
             services.GetRequiredService<ConversationDeletionService>(),
             services.GetRequiredService<ConversationTitleService>(),
@@ -205,7 +196,6 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<AiProviderSettingsBridge>(),
             services.GetRequiredService<ExtensionSettingsBridge>(),
             services.GetRequiredService<AgentSettingsBridge>(),
-            services.GetRequiredService<ProgrammingAssistantSettingsBridge>(),
             services.GetRequiredService<AppearanceSettingsBridge>(),
             services.GetRequiredService<DirectCompressionSettingsBridge>(),
             services.GetRequiredService<WorkspaceToolsSettingsBridge>(),

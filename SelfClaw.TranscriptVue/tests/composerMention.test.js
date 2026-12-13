@@ -90,8 +90,8 @@ async function press(wrapper, key) {
 }
 
 describe('输入框快捷触发：$ 技能', () => {
-	it('CLI 模式下 $ 不弹层，文本原样保留', async () => {
-		const wrapper = attach({ agentMode: 'cli' });
+	it('非 Direct 模式下 $ 不弹层，文本原样保留', async () => {
+		const wrapper = attach({ agentMode: 'external' });
 		await type(wrapper, '$');
 		expect(popoverOf(wrapper).exists()).toBe(false);
 		expect(lastValue(wrapper)).toBe('$');

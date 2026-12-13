@@ -181,7 +181,7 @@ describe('SettingsView navigation', () => {
 		expect(labels).toContain('系统设置');
 		expect(labels).toContain('AI 服务商');
 		expect(labels).toContain('模型管理');
-		expect(labels).toContain('编程助手');
+		expect(labels).not.toContain('编程助手');
 		expect(labels).toContain('代理助手');
 		wrapper.unmount();
 	});

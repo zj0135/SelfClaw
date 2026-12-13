@@ -3,20 +3,15 @@ using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
-using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.AgentActivity;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Workspace;
@@ -30,18 +25,6 @@ namespace SelfClaw.Tests.Desktop.ViewModels;
 
 public sealed class ShellStateTests
 {
-    [Fact]
-    public Task Concurrent_composer_mode_saves_leave_disk_and_display_at_the_same_committed_value()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            using var context = new ShellContext();
-            await context.ViewModel.InitializeAsync();
-            await Task.WhenAll(context.ViewModel.SelectComposerModeAsync("cli"), context.ViewModel.SelectComposerModeAsync("direct"));
-            var persisted = await context.Settings.ReadNodeAsync<SelfClaw.Desktop.Services.ProgrammingAssistant.Models.ComposerSettings>("composer");
-            persisted?.ExecutionMode.Should().Be("direct");
-            context.ViewModel.ResolvedComposerMode.Should().Be("direct");
-        });
-
     [Fact]
     public Task Choosing_another_workspace_deselects_the_old_conversation_without_clearing_the_new_workspace()
         => WpfDispatcherTest.RunAsync(async () =>
@@ -85,7 +68,7 @@ public sealed class ShellStateTests
             var conversation = await context.AddConversationAsync("agent-a");
             await context.ViewModel.InitializeAsync();
             await context.ViewModel.SelectConversationAsync(conversation.Id);
-            context.Agents.CreateAgent(new("agent-b", "Agent B", "", AgentExecutionMode.Cli, "B instructions"));
+            context.Agents.CreateAgent(new("agent-b", "Agent B", "", AgentExecutionMode.Direct, "B instructions"));
             context.ViewModel.SelectedAgentId.Should().Be("agent-a");
             (await context.ViewModel.SubmitPromptAsync("use A")).Accepted.Should().BeTrue();
             context.Inputs.Submissions.Should().ContainSingle().Which.Agent.Id.Should().Be("agent-a");
@@ -212,7 +195,6 @@ public sealed class ShellStateTests
         private readonly TranscriptPublisher _publisher;
         private readonly TranscriptDelivery _delivery;
         private readonly ConversationSessionCoordinator _sessions;
-        private readonly ConversationTurnEngine _engine;
         private readonly ConversationRunCoordinator _runs;
 
         public ShellContext()
@@ -222,8 +204,6 @@ public sealed class ShellStateTests
             var conversations = new SqliteConversationRepository(database);
             Conversations = conversations;
             _roots = new SqliteWorkspaceRepository(database);
-            var settings = new DesktopSettingsJsonStore(paths);
-            Settings = settings;
             var approval = new DesktopToolApprovalHandler();
             var questions = new DesktopUserQuestionHandler();
             _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
@@ -235,18 +215,14 @@ public sealed class ShellStateTests
             _sessions = new ConversationSessionCoordinator(conversations, turns, new EmptyConversationCompactionRepository(), _runs, _publisher);
             var titleService = new ConversationTitleService(new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),
                 conversations, NullLogger<ConversationTitleService>.Instance);
-            _engine = new ConversationTurnEngine(turns, new DesktopTurnFinalizer(turns, NullLogger<DesktopTurnFinalizer>.Instance),
-                new ConversationTurnRecorder(conversations, turns, inputs, NullLogger<ConversationTurnRecorder>.Instance), Runtime,
-                _sessions, _runs, _activity, approval, questions, SelfClaw.Tests.TestDoubles.ProgrammingSettingsTestFactory.Create(settings), new SilentCompletion(),
-                titleService, NullLogger<ConversationTurnEngine>.Instance);
             var workspaces = new ConversationWorkspaceService(_roots, query: Query);
             var changes = new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier();
             Agents = new AgentSettingsService(new DesktopAgentDefinitionService(paths),
                     new SelfClaw.Desktop.Services.Agents.Definitions.SubagentDefinitionCatalog(paths),
                     new EmptyExtensionSettingsService(), changes);
             Inputs = new SelfClaw.Tests.TestDoubles.FakeConversationInputCoordinator();
-            ViewModel = new MainWindowViewModel(conversations, _engine, _runs, Inputs, _sessions, _activity, _publisher,
-                Agents, changes, settings, workspaces,
+            ViewModel = new MainWindowViewModel(conversations, _runs, Inputs, _sessions, _activity, _publisher,
+                Agents, changes, workspaces,
                 new ConversationDeletionService(_runs, _sessions, new NoOpSubagentConversationLifecycle(), workspaces, conversations),
                 titleService,
                 NullLogger<MainWindowViewModel>.Instance, Dispatcher.CurrentDispatcher);
@@ -256,10 +232,8 @@ public sealed class ShellStateTests
         public SelfClaw.Tests.TestDoubles.FakeConversationInputCoordinator Inputs { get; }
         public string RootPath => _root;
         public MainWindowViewModel ViewModel { get; }
-        public DesktopSettingsJsonStore Settings { get; }
         public AgentSettingsService Agents { get; }
         public SqliteConversationRepository Conversations { get; }
-        public EmptyRuntime Runtime { get; } = new();
         public Task StopTurnsAsync() => _runs.StopAsync(CancellationToken.None);
         public Task<ConversationRecord> AddConversationAsync(string agentId, Guid? workspaceRootId = null)
         {
@@ -308,21 +282,5 @@ public sealed class ShellStateTests
             }
             return new(false, false, null, null, null, null, null, null, false, false, null, null, false, null, null, false, [], []);
         }
-    }
-
-    private sealed class EmptyRuntime : IAgentChatRuntime
-    {
-        public TaskCompletionSource<ChatTurnRequest> Requested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public async IAsyncEnumerable<AgentStreamEvent> StreamTurnAsync(ChatTurnRequest request, [EnumeratorCancellation] CancellationToken cancellationToken = default)
-        {
-            Requested.TrySetResult(request);
-            await Task.CompletedTask;
-            yield return new RunCompletedEvent(RunCompletionStatus.Succeeded, "done");
-        }
-    }
-
-    private sealed class SilentCompletion : IConversationCompletionNotifier
-    {
-        public void Notify(ConversationRecord conversation, ConversationTurnRecord turn, IReadOnlyList<MessageRecord> messages) { }
     }
 }

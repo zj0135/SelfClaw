@@ -103,31 +103,32 @@ public sealed class DesktopAgentDefinitionServiceTests : IDisposable
     }
 
     [Fact]
-    public void LoadAll_warns_when_a_cli_agent_declares_subagents_and_ignores_invalid_ids()
+    public void LoadAll_normalizes_legacy_cli_mode_to_direct_with_warning_and_ignores_invalid_subagent_ids()
     {
         var service = CreateService();
         Directory.CreateDirectory(service.AgentsDirectory);
         File.WriteAllText(
-            Path.Combine(service.AgentsDirectory, "cli.md"),
+            Path.Combine(service.AgentsDirectory, "legacy.md"),
             """
             ---
-            name: CLI
-            description: CLI agent
+            name: Legacy
+            description: Legacy agent
             mode: cli
             tools: system
             subagents:
               - Reviewer
               - nested/reviewer
             ---
-            Use the configured CLI.
+            Follow instructions.
             """,
             new UTF8Encoding(false));
 
-        var agent = service.LoadAll().Single(item => item.Id == "cli");
+        var agent = service.LoadAll().Single(item => item.Id == "legacy");
 
+        agent.Mode.Should().Be(AgentExecutionMode.Direct);
         agent.SubagentIds.Should().Equal("reviewer");
         agent.Warnings.Should().Contain(item => item.Contains("invalid Subagent id", StringComparison.Ordinal));
-        agent.Warnings.Should().Contain(item => item.Contains("CLI agents cannot delegate", StringComparison.Ordinal));
+        agent.Warnings.Should().Contain(item => item.Contains("Mode 'cli' is no longer supported", StringComparison.Ordinal));
     }
 
     [Fact]

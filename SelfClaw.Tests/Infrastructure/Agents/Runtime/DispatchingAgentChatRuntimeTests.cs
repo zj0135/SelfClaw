@@ -134,6 +134,24 @@ public sealed class DispatchingAgentChatRuntimeTests
     }
 
     [Fact]
+    public async Task StreamTurnAsync_returns_unsupported_mode_failure_when_mode_has_no_registered_adapter()
+    {
+        var direct = new ScriptedAdapter(
+            AgentExecutionMode.Direct,
+            new RunCompletedEvent(RunCompletionStatus.Succeeded, "direct"));
+        var runtime = CreateRuntime(direct);
+
+        var events = await CollectAsync(runtime.StreamTurnAsync(CreateRequest(AgentExecutionMode.Cli)));
+
+        events.Should().ContainSingle().Which.Should().Match<RunCompletedEvent>(completed =>
+            completed.Status == RunCompletionStatus.Failed &&
+            completed.FinalText == null &&
+            completed.ErrorMessage != null &&
+            completed.ErrorMessage.Contains("not supported", StringComparison.Ordinal));
+        direct.CallCount.Should().Be(0);
+    }
+
+    [Fact]
     public async Task StreamTurnAsync_cleans_up_adapter_when_consumer_abandons_the_stream()
     {
         var adapter = new BlockingAdapter();
@@ -157,28 +175,39 @@ public sealed class DispatchingAgentChatRuntimeTests
         var agent = new AgentRuntimeDefinition(
             "test", "Test", "test", mode,
             AgentRuntimeDefinition.SystemToolPolicy, [], [], [], [], "");
-        return mode == AgentExecutionMode.Cli
-            ? new CliChatTurnRequest(
+        return mode == AgentExecutionMode.Direct
+            ? new DirectChatTurnRequest(
                 Guid.NewGuid(),
                 Guid.NewGuid(),
                 WorkspaceRoot: null,
                 agent,
                 Messages: [],
-            Turns: [],
-                CliAgent: null,
-                CliModel: null,
-                CliReasoningEffort: null)
-            : new DirectChatTurnRequest(
-                Guid.NewGuid(),
-                Guid.NewGuid(),
-                WorkspaceRoot: null,
-                agent,
-                Messages: [],
-            Turns: [],
+                Turns: [],
                 ModelProfileId: null,
                 ToolPermissionMode.RequireApproval,
                 ToolApprovalHandler: null,
-                new DirectTurnExecutionContext(DirectTurnOrigin.Interactive, null, null));
+                new DirectTurnExecutionContext(DirectTurnOrigin.Interactive, null, null))
+            : new TestModeChatTurnRequest(
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                WorkspaceRoot: null,
+                agent,
+                Messages: [],
+                Turns: [],
+                mode);
+    }
+
+    private sealed record TestModeChatTurnRequest(
+        Guid TurnId,
+        Guid ConversationId,
+        WorkspaceRoot? WorkspaceRoot,
+        AgentRuntimeDefinition Agent,
+        IReadOnlyList<MessageRecord> Messages,
+        IReadOnlyList<ConversationTurnRecord> Turns,
+        AgentExecutionMode TargetMode)
+        : ChatTurnRequest(TurnId, ConversationId, WorkspaceRoot, Agent, Messages, Turns)
+    {
+        public override AgentExecutionMode Mode => TargetMode;
     }
 
     private static async Task<List<AgentStreamEvent>> CollectAsync(IAsyncEnumerable<AgentStreamEvent> events)

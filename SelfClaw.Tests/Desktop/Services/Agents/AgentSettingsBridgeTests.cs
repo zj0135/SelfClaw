@@ -70,19 +70,19 @@ public sealed class AgentSettingsBridgeTests : IDisposable
         service.Changed += () => notifications++;
         using var document = JsonDocument.Parse(
             """
-            {"requestId":"save-request","id":"build","name":"Builder","description":"构建代理","mode":"cli","instructions":"Be careful."}
+            {"requestId":"save-request","id":"build","name":"Builder","description":"构建代理","mode":"direct","instructions":"Be careful."}
             """);
 
         var response = await bridge.TryHandleAsync("agents/save-agent", document.RootElement);
 
         var json = SerializeResponse(response);
         json.GetProperty("ok").GetBoolean().Should().BeTrue();
-        json.GetProperty("agent").GetProperty("mode").GetString().Should().Be("cli");
+        json.GetProperty("agent").GetProperty("mode").GetString().Should().Be("direct");
         notifications.Should().Be(1);
         json.GetProperty("revision").GetInt64().Should().BeGreaterThan(0);
         var saved = agentService.LoadAll().Single();
         saved.Name.Should().Be("Builder");
-        saved.Mode.Should().Be(AgentExecutionMode.Cli);
+        saved.Mode.Should().Be(AgentExecutionMode.Direct);
         saved.Instructions.Should().Be("Be careful.");
     }
 
@@ -204,6 +204,7 @@ public sealed class AgentSettingsBridgeTests : IDisposable
 
     [Theory]
     [InlineData("agents/save-agent", "{\"id\":\"ghost\",\"name\":\"x\",\"mode\":\"direct\"}", "not found")]
+    [InlineData("agents/save-agent", "{\"id\":\"build\",\"name\":\"x\",\"mode\":\"cli\"}", "Agent mode is invalid")]
     [InlineData("agents/not-supported", "{}", "Unsupported agent message type")]
     public async Task TryHandleAsync_returns_correlated_errors(string type, string payloadJson, string errorFragment)
     {

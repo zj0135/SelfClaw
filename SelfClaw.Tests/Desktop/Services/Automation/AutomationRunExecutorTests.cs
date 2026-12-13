@@ -334,14 +334,14 @@ public sealed class AutomationRunExecutorTests : IDisposable
 
     private static async IAsyncEnumerable<AgentStreamEvent> Failed(string message)
     {
-        yield return new RunStartedEvent(null, "fixture", null);
+        yield return new RunStartedEvent(null, "fixture");
         await Task.Yield();
         yield return new RunCompletedEvent(RunCompletionStatus.Failed, FinalText: null, ErrorMessage: message);
     }
 
     private static async IAsyncEnumerable<AgentStreamEvent> ToolThenFailed(string message)
     {
-        yield return new RunStartedEvent(null, "fixture", null);
+        yield return new RunStartedEvent(null, "fixture");
         yield return new ToolCallStartedEvent("call-1", "read_file", "{}", ToolCallKind.Read, ToolSourceKind.BuiltIn);
         yield return new ToolCallCompletedEvent("call-1", ToolCallStatus.Completed, "read", "content");
         await Task.Yield();
@@ -350,7 +350,7 @@ public sealed class AutomationRunExecutorTests : IDisposable
 
     private static async IAsyncEnumerable<AgentStreamEvent> Succeeded()
     {
-        yield return new RunStartedEvent(null, "fixture", null);
+        yield return new RunStartedEvent(null, "fixture");
         yield return new AssistantTextDeltaEvent("text", "final answer");
         yield return new UsageReportedEvent(new TurnUsage(InputTokens: 21, OutputTokens: 8));
         await Task.Yield();
@@ -359,7 +359,7 @@ public sealed class AutomationRunExecutorTests : IDisposable
 
     private static async IAsyncEnumerable<AgentStreamEvent> Blocked([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        yield return new RunStartedEvent(null, "fixture", null);
+        yield return new RunStartedEvent(null, "fixture");
         await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
     }
 

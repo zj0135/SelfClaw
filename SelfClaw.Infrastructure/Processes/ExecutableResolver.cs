@@ -2,7 +2,7 @@ namespace SelfClaw.Infrastructure.Processes;
 
 /// <summary>
 /// Locates a bare command name on PATH by trying each PATHEXT extension, mirroring how the OS shell
-/// resolves a name. Both the CLI adapters and the Skill script runner resolve through this one
+/// resolves a name. Child process launchers such as the Skill script runner resolve through this one
 /// primitive: on Windows an npm-style <c>.cmd</c> shim usually sits next to a POSIX shim, and probing
 /// the extensionless file first would hand <c>CreateProcess</c> a script it cannot run.
 /// </summary>

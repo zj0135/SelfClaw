@@ -1,5 +1,4 @@
 using SelfClaw.Core.Models;
-using SelfClaw.Core.Runtime;
 
 namespace SelfClaw.Desktop.ViewModels;
 
@@ -10,7 +9,6 @@ internal sealed record PromptSubmissionSnapshot(
     ToolPermissionMode ToolPermissionMode,
     Guid? ModelProfileId,
     string AgentId,
-    AgentExecutionMode? ExecutionModeOverride,
     GitWorkspaceMode WorkspaceMode,
     int SelectionVersion,
     Guid? ConversationId = null,

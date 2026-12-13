@@ -8,7 +8,7 @@ public sealed record TranscriptRenderState(
     bool IsBusy,
     bool IsContinuation = false,
     string? ActivityText = null,
-    string AgentMode = "cli",
+    string AgentMode = "direct",
     string? SelectedAgentId = null,
     string? SelectedAgentName = null,
     long CapabilityRevision = 0,

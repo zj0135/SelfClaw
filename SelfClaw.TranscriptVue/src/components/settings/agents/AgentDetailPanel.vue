@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
 	AlertTriangle,
 	Bot,
@@ -181,7 +181,7 @@ function onBasicSave(form) {
 				title="删除代理" aria-label="删除代理" :disabled="saving" @click="$emit('delete')">
 				<Trash2 :size="16" :stroke-width="1.9" />
 			</button>
-			<span class="mode-badge" :class="agent.mode">{{ agent.mode === 'cli' ? 'CLI' : 'DIRECT' }}</span>
+			<span class="mode-badge direct">DIRECT</span>
 			<span v-if="agent.isBuiltIn" class="builtin-badge">内置</span>
 		</header>
 
@@ -194,16 +194,8 @@ function onBasicSave(form) {
 				</div>
 			</div>
 
-			<CapabilityBindingCard v-if="agent.mode === 'direct'" class="sc-rise" style="--i: 2" :sections="sections"
+			<CapabilityBindingCard class="sc-rise" style="--i: 2" :sections="sections"
 				@open="onSectionOpen" />
-
-			<div v-else class="notice info sc-rise" style="--i: 2">
-				<Bot :size="15" :stroke-width="2" aria-hidden="true" />
-				<div>
-					<strong>CLI 模式</strong>
-					<p>外部 CLI 子进程自主持有环境配置与能力策略。</p>
-				</div>
-			</div>
 		</div>
 
 		<BindingDialog :open="Boolean(openSection)" :kicker="openSection?.kicker || ''"

@@ -17,7 +17,7 @@ public sealed class ConversationTurnRecorderTests
     {
         using var context = new ConversationTurnTestContext();
         await context.StartAsync();
-        await context.ApplyAsync(new RunStartedEvent("session", "model", null));
+        await context.ApplyAsync(new RunStartedEvent("session", "model"));
         context.State.Messages.Should().ContainSingle().Which.Role.Should().Be(MessageRole.User);
         await context.ApplyAsync(new AssistantThinkingDeltaEvent("thinking", "reason"));
         await context.ApplyAsync(new AssistantTextDeltaEvent("text", "answer"));

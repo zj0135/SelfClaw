@@ -57,7 +57,7 @@ internal sealed class AgentSettingsBridge
                         {
                             id = item.Id,
                             name = item.Name,
-                            mode = item.Mode == AgentExecutionMode.Cli ? "cli" : "direct",
+                            mode = item.Mode.ToString().ToLowerInvariant(),
                             description = item.Description,
                             isBuiltIn = item.IsBuiltIn,
                             warnings = item.Warnings
@@ -151,7 +151,6 @@ internal sealed class AgentSettingsBridge
         ReadOptionalString(payload, "description") ?? string.Empty,
         (ReadOptionalString(payload, "mode") ?? "direct").Trim().ToLowerInvariant() switch
         {
-            "cli" => AgentExecutionMode.Cli,
             "direct" => AgentExecutionMode.Direct,
             _ => throw new ArgumentException("Agent mode is invalid.")
         }, ReadOptionalString(payload, "instructions") ?? string.Empty);

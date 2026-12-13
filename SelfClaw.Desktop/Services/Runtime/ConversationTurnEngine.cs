@@ -4,7 +4,6 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.AgentActivity;
-using SelfClaw.Desktop.Services.ProgrammingAssistant;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Tools;
@@ -22,7 +21,6 @@ internal sealed class ConversationTurnEngine
     private readonly AgentActivityCoordinator _activity;
     private readonly DesktopToolApprovalHandler _approval;
     private readonly DesktopUserQuestionHandler _userQuestions;
-    private readonly ProgrammingAssistantSettingsService _programmingAssistantSettings;
     private readonly IConversationCompletionNotifier _completionNotifier;
     private readonly IConversationTitleStarter _titleStarter;
     private readonly ILogger<ConversationTurnEngine> _logger;
@@ -30,8 +28,7 @@ internal sealed class ConversationTurnEngine
     public ConversationTurnEngine(IConversationTurnRepository turns, DesktopTurnFinalizer turnFinalizer,
         ConversationTurnRecorder turnRecorder, IAgentChatRuntime agentChatRuntime, ConversationSessionCoordinator sessions,
         ConversationRunCoordinator runs, AgentActivityCoordinator activity, DesktopToolApprovalHandler approval,
-        DesktopUserQuestionHandler userQuestions,
-        ProgrammingAssistantSettingsService programmingAssistantSettings, IConversationCompletionNotifier completionNotifier,
+        DesktopUserQuestionHandler userQuestions, IConversationCompletionNotifier completionNotifier,
         IConversationTitleStarter titleStarter, ILogger<ConversationTurnEngine> logger)
     {
         _turns = turns;
@@ -43,7 +40,6 @@ internal sealed class ConversationTurnEngine
         _activity = activity;
         _approval = approval;
         _userQuestions = userQuestions;
-        _programmingAssistantSettings = programmingAssistantSettings;
         _completionNotifier = completionNotifier;
         _titleStarter = titleStarter;
         _logger = logger;
@@ -80,7 +76,7 @@ internal sealed class ConversationTurnEngine
             activityStarted = true;
             if (isFirstUserMessage && handle.Mode == AgentExecutionMode.Direct)
                 _titleStarter.TryStart(new ConversationTitleStart(conversation.Id, conversation.Title, request.Prompt, request.ModelProfileId));
-            var chatRequest = await BuildChatTurnRequestAsync(handle, state, request);
+            var chatRequest = BuildChatTurnRequest(handle, state, request);
             await StreamTurnAsync(handle, state, turn, chatRequest);
             if (!turn.Completed && turn.PendingFinalization is null)
                 await FinalizeInterruptedAsync(state, turn, TurnFinalizationKind.Failed, AgentActivityOutcome.Failed,
@@ -172,16 +168,15 @@ internal sealed class ConversationTurnEngine
         _activity.CompleteInterrupted(turn.TurnId, outcome, message);
     }
 
-    private async Task<ChatTurnRequest> BuildChatTurnRequestAsync(ConversationRunHandle handle,
+    private ChatTurnRequest BuildChatTurnRequest(ConversationRunHandle handle,
         ConversationRuntimeState state, DesktopConversationTurnRequest request)
     {
-        var snapshot = state.CaptureSnapshot();
-        if (handle.Mode == AgentExecutionMode.Cli)
+        if (handle.Mode != AgentExecutionMode.Direct)
         {
-            var cli = await _programmingAssistantSettings.GetSelectedInvocationAsync(handle.CancellationToken);
-            return new CliChatTurnRequest(handle.TurnId, handle.ConversationId, request.WorkspaceRoot, request.Agent,
-                snapshot.Messages, snapshot.Turns, cli?.Kind, cli?.Model, cli?.ReasoningEffort);
+            throw new InvalidOperationException($"Execution mode '{handle.Mode}' is not supported.");
         }
+
+        var snapshot = state.CaptureSnapshot();
         return new DirectChatTurnRequest(handle.TurnId, handle.ConversationId, request.WorkspaceRoot, request.Agent,
             snapshot.Messages, snapshot.Turns, request.ModelProfileId, request.ToolPermissionMode, _approval,
             new(DirectTurnOrigin.Interactive, null, null), snapshot.ToolRuns, InputSession: handle.InputSession,

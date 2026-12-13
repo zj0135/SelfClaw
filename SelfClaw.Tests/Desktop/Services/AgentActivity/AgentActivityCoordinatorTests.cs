@@ -20,7 +20,7 @@ public sealed class AgentActivityCoordinatorTests
         coordinator.SnapshotChanged += (_, snapshot) => snapshots.Add(snapshot);
 
         coordinator.BeginTurn(context);
-        coordinator.ApplyEvent(context.TurnId, new RunStartedEvent("session", "gpt-test", null));
+        coordinator.ApplyEvent(context.TurnId, new RunStartedEvent("session", "gpt-test"));
         coordinator.ApplyEvent(context.TurnId, new AssistantThinkingDeltaEvent("thinking", "first"));
         var countAfterFirstThinking = snapshots.Count;
         coordinator.ApplyEvent(context.TurnId, new AssistantThinkingDeltaEvent("thinking", "second"));

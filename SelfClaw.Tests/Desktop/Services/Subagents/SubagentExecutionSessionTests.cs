@@ -19,7 +19,7 @@ public sealed class SubagentExecutionSessionTests
         var task = await context.CreateTaskAsync();
         var session = await context.RegisterSessionAsync(task);
         await session.BeginAsync();
-        await session.ApplyEventAsync(new RunStartedEvent("child", "model", null), CancellationToken.None);
+        await session.ApplyEventAsync(new RunStartedEvent("child", "model"), CancellationToken.None);
         var initial = await session.CaptureSnapshotAsync() ?? throw new InvalidOperationException("Missing live snapshot.");
         initial.Message.Should().BeNull();
         initial.Turn.Status.Should().Be(ConversationTurnStatus.Running);
@@ -49,7 +49,7 @@ public sealed class SubagentExecutionSessionTests
         var task = await context.CreateTaskAsync();
         var session = await context.RegisterSessionAsync(task);
         await session.BeginAsync();
-        await session.ApplyEventAsync(new RunStartedEvent("child", "model", null), CancellationToken.None);
+        await session.ApplyEventAsync(new RunStartedEvent("child", "model"), CancellationToken.None);
         await WaitUntilStableAsync(changes);
         var boundariesBefore = changes.Count(change => change.Kind == SubagentStateChangeKind.ExecutionBoundary);
         var totalBefore = changes.Count;
