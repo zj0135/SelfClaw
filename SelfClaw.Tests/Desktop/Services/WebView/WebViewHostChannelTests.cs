@@ -1,9 +1,9 @@
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.Transcript;
-using System.Windows.Threading;
 using System.Text.Json;
 using FluentAssertions;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.WebView;
 
@@ -14,13 +14,17 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        var timerFactory = new ManualUiTimerFactory();
+        using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(messages.Add);
         channel.MarkReady();
         delivery.Publish(CreateTranscript("first"));
         var oldRevision = ReadRevision(messages[0]);
         delivery.Publish(CreateTranscript("latest"));
-        for (var attempt = 0; attempt < 8; attempt++) delivery.Retry();
+        for (var attempt = 0; attempt < 8; attempt++)
+        {
+            if (!timerFactory.Timers[0].FireTick()) delivery.Retry();
+        }
         messages.Should().HaveCount(5, "one original, three complete retries, and one unavailable notification");
         delivery.Acknowledge(oldRevision).Should().BeFalse();
         delivery.Resynchronize();
@@ -38,7 +42,7 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        using var delivery = new TranscriptDelivery(channel, new ManualUiTimerFactory());
         channel.Attach(messages.Add);
         delivery.Publish(CreateTranscript("first"));
         delivery.Publish(CreateTranscript("second"));
@@ -58,7 +62,7 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        using var delivery = new TranscriptDelivery(channel, new ManualUiTimerFactory());
         channel.Attach(messages.Add);
         channel.MarkReady();
         delivery.Publish(CreateTranscript("first"));
@@ -82,7 +86,7 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        using var delivery = new TranscriptDelivery(channel, new ManualUiTimerFactory());
         var stableItem = CreateItem("stable", "stable");
         var changingItem = CreateItem("changing", "before");
         channel.Attach(messages.Add);
@@ -107,7 +111,7 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        using var delivery = new TranscriptDelivery(channel, new ManualUiTimerFactory());
         channel.Attach(messages.Add);
 
         channel.PostPush(new { type = "push" }).Should().BeFalse();
@@ -121,7 +125,7 @@ public sealed class WebViewHostChannelTests
     {
         var messages = new List<string>();
         var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+        using var delivery = new TranscriptDelivery(channel, new ManualUiTimerFactory());
         channel.Attach(messages.Add);
         channel.MarkReady();
         channel.MarkNotReady();

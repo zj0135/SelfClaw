@@ -1,5 +1,5 @@
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Transcript.Views;
-using System.Windows.Threading;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Transcript;
@@ -7,7 +7,7 @@ namespace SelfClaw.Desktop.Services.Transcript;
 internal sealed class TranscriptDelivery : IDisposable
 {
     private readonly WebViewHostChannel _channel;
-    private readonly DispatcherTimer _retryTimer;
+    private readonly IUiTimer _retryTimer;
     private TranscriptRenderState? _latest;
     private TranscriptRenderState? _inFlight;
     private TranscriptRenderState? _acknowledged;
@@ -18,10 +18,12 @@ internal sealed class TranscriptDelivery : IDisposable
     private bool _exhausted;
     private bool _disposed;
 
-    public TranscriptDelivery(WebViewHostChannel channel, Dispatcher dispatcher)
+    public TranscriptDelivery(WebViewHostChannel channel, IUiTimerFactory timerFactory)
     {
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(timerFactory);
         _channel = channel;
-        _retryTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromSeconds(2) };
+        _retryTimer = timerFactory.Create(TimeSpan.FromSeconds(2));
         _retryTimer.Tick += OnRetry;
         _channel.ReadyChanged += OnReadyChanged;
     }
@@ -78,6 +80,7 @@ internal sealed class TranscriptDelivery : IDisposable
         _disposed = true;
         _retryTimer.Stop();
         _retryTimer.Tick -= OnRetry;
+        _retryTimer.Dispose();
         _channel.ReadyChanged -= OnReadyChanged;
         _latest = _inFlight = _acknowledged = null;
     }

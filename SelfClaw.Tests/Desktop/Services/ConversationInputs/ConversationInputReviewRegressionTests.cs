@@ -114,24 +114,24 @@ public sealed class ConversationInputReviewRegressionTests
     }
 
     [Fact]
-    public Task Vue_subscription_identity_must_be_accepted_by_real_bridge()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            using var h = new ConversationInputTestHarness();
-            var id = await h.CreateConversationAsync();
-            var channel = new SelfClaw.Desktop.Services.WebView.WebViewHostChannel();
-            var posted = new List<string>();
-            channel.Attach(posted.Add);
-            using var publisher = new ConversationInputPublisher(h.Fixture.Inputs, h.Changes, h.Runs, channel,
-                System.Windows.Threading.Dispatcher.CurrentDispatcher,
-                Microsoft.Extensions.Logging.Abstractions.NullLogger<ConversationInputPublisher>.Instance);
-            var bridge = new ConversationInputBridge(h.Service, publisher, channel, System.Windows.Threading.Dispatcher.CurrentDispatcher);
-            using var payload = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new {
-                requestId = "review", subscriptionId = Guid.NewGuid().ToString("D"), conversationId = id
-            }));
-            await bridge.HandleAsync("conversation-input/subscribe", payload.RootElement, CancellationToken.None);
-            posted.Last().Should().Contain("conversation-input/state", "the exact Vue subscription shape must work against the host");
-        });
+    public async Task Vue_subscription_identity_must_be_accepted_by_real_bridge()
+    {
+        using var h = new ConversationInputTestHarness();
+        var id = await h.CreateConversationAsync();
+        var channel = new SelfClaw.Desktop.Services.WebView.WebViewHostChannel();
+        var posted = new List<string>();
+        channel.Attach(posted.Add);
+        var uiDispatcher = new ImmediateUiDispatcher();
+        using var publisher = new ConversationInputPublisher(h.Fixture.Inputs, h.Changes, h.Runs, channel,
+            uiDispatcher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ConversationInputPublisher>.Instance);
+        var bridge = new ConversationInputBridge(h.Service, publisher, channel, uiDispatcher);
+        using var payload = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new {
+            requestId = "review", subscriptionId = Guid.NewGuid().ToString("D"), conversationId = id
+        }));
+        await bridge.HandleAsync("conversation-input/subscribe", payload.RootElement, CancellationToken.None);
+        posted.Last().Should().Contain("conversation-input/state", "the exact Vue subscription shape must work against the host");
+    }
 
     [Fact]
     public void Published_item_status_must_match_Vue_string_contract()

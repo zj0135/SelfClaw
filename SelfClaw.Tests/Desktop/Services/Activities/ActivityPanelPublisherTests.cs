@@ -31,7 +31,7 @@ public sealed class ActivityPanelPublisherTests
         await UntilAsync(panel, () => panel.LatestState.ToString().Contains("visible before terminal", StringComparison.Ordinal));
         panel.LatestState.GetProperty("sections")[0].GetProperty("detail").GetProperty("contentOrigin").GetString().Should().Be("live");
         execution.IsCompleted.Should().BeFalse();
-        using var delivery = new SelfClaw.Desktop.Services.Transcript.TranscriptDelivery(panel.Channel, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        using var delivery = new SelfClaw.Desktop.Services.Transcript.TranscriptDelivery(panel.Channel, new ManualUiTimerFactory());
         delivery.Publish(new TranscriptRenderState([], false, [], task.ParentConversationId.ToString("D"), false));
         var transcript = panel.Messages.Last(message => message.GetProperty("type").GetString() == "replaceState");
         delivery.Acknowledge(transcript.GetProperty("revision").GetInt64()).Should().BeTrue();

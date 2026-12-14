@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Activities;
@@ -21,7 +20,7 @@ public sealed class ActivityPanelBridgeTests
             var foreign = await activity.CreateTaskAsync(claim: false);
             using var panel = new ActivityPanelTestContext(activity, owned.ParentConversationId, _trace);
             var coordinator = new ActivityTaskCoordinator();
-            var bridge = new ActivityPanelBridge(panel.Publisher, activity.Service, coordinator, panel.Channel, Dispatcher.CurrentDispatcher);
+            var bridge = new ActivityPanelBridge(panel.Publisher, activity.Service, coordinator, panel.Channel, panel.Dispatcher);
             var subscription = Guid.NewGuid();
             await panel.Publisher.SubscribeAsync(subscription, owned.ParentConversationId, "subscribe", CancellationToken.None);
             await HandleAsync(bridge, "cancel-task", new { subscriptionId = subscription, taskId = foreign.Id, requestId = "foreign" });
@@ -46,7 +45,7 @@ public sealed class ActivityPanelBridgeTests
             using var activity = new SubagentActivityTestContext();
             var task = await activity.CreateTaskAsync(claim: false);
             using var panel = new ActivityPanelTestContext(activity, task.ParentConversationId, _trace);
-            var bridge = new ActivityPanelBridge(panel.Publisher, activity.Service, new ActivityTaskCoordinator(), panel.Channel, Dispatcher.CurrentDispatcher);
+            var bridge = new ActivityPanelBridge(panel.Publisher, activity.Service, new ActivityTaskCoordinator(), panel.Channel, panel.Dispatcher);
             var subscription = Guid.NewGuid();
             await panel.Publisher.SubscribeAsync(subscription, task.ParentConversationId, "subscribe", CancellationToken.None);
             // 读内容协议已删除：旧客户端再发 read-content 只会收到关联的错误回包，不会碰宿主状态。

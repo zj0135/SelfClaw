@@ -1,4 +1,4 @@
-using System.Windows.Threading;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.WebView;
@@ -10,14 +10,14 @@ internal sealed class UserQuestionPresenter : IDisposable
     private readonly DesktopUserQuestionHandler _handler;
     private readonly AgentActivityCoordinator _activity;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private Guid? _publishedId;
     private bool _disposed;
     private int _queued;
     private long _revision;
 
     public UserQuestionPresenter(DesktopUserQuestionHandler handler, AgentActivityCoordinator activity,
-        WebViewHostChannel channel, Dispatcher dispatcher)
+        WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _handler = handler;
         _activity = activity;
@@ -78,8 +78,8 @@ internal sealed class UserQuestionPresenter : IDisposable
 
     private void OnActivityChanged(object? sender, AgentActivitySnapshot snapshot)
     {
-        if (_disposed || _dispatcher.HasShutdownStarted || Interlocked.Exchange(ref _queued, 1) != 0) return;
-        _ = _dispatcher.InvokeAsync(() => { Interlocked.Exchange(ref _queued, 0); Publish(force: false); });
+        if (_disposed || _dispatcher.IsShuttingDown || Interlocked.Exchange(ref _queued, 1) != 0) return;
+        _dispatcher.Post(() => { Interlocked.Exchange(ref _queued, 0); Publish(force: false); });
     }
 
     private void Publish(bool force)

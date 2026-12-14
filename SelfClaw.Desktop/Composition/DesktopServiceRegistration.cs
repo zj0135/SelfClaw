@@ -31,6 +31,7 @@ using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Desktop.Services.Terminal;
+using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Desktop.Services.Terminal.Abstractions;
@@ -53,7 +54,10 @@ internal static class DesktopServiceRegistration
 {
     internal static void AddSelfClawDesktop(this IServiceCollection services, Dispatcher dispatcher)
     {
+        ArgumentNullException.ThrowIfNull(dispatcher);
         services.AddSingleton(dispatcher);
+        services.AddSingleton<IUiDispatcher>(new WpfUiDispatcher(dispatcher));
+        services.AddSingleton<IUiTimerFactory>(new WpfUiTimerFactory(dispatcher));
         services.AddSingleton<DesktopAgentDefinitionService>();
         services.AddSingleton<SubagentDefinitionCatalog>();
         services.AddSingleton<ISubagentDefinitionCatalog>(services =>
@@ -120,12 +124,13 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<ActivityPanelSnapshotBuilder>(),
             services.GetRequiredService<IActivityPanelScopeSource>(),
             services.GetRequiredService<WebViewHostChannel>(),
-            dispatcher,
+            services.GetRequiredService<IUiDispatcher>(),
             services.GetRequiredService<ILogger<ActivityPanelPublisher>>()));
         services.AddSingleton(services => new TranscriptPublisher(
             services.GetRequiredService<TranscriptProjection>(),
             services.GetRequiredService<TranscriptDelivery>(),
-            dispatcher));
+            services.GetRequiredService<IUiDispatcher>(),
+            services.GetRequiredService<IUiTimerFactory>()));
         services.AddSingleton<ITranscriptChangeSink>(services =>
             services.GetRequiredService<TranscriptPublisher>());
         services.AddSingleton<ConversationSessionCoordinator>();
@@ -133,7 +138,9 @@ internal static class DesktopServiceRegistration
         services.AddSingleton(services => new TerminalHostController(
             services.GetRequiredService<ITerminalSessionFactory>(),
             services.GetRequiredService<WebViewHostChannel>(),
-            dispatcher, services.GetRequiredService<ILogger<TerminalHostController>>()));
+            services.GetRequiredService<IUiDispatcher>(),
+            services.GetRequiredService<IUiTimerFactory>(),
+            services.GetRequiredService<ILogger<TerminalHostController>>()));
         services.AddSingleton<IWorkspaceFolderPicker, WpfWorkspaceFolderPicker>();
         services.AddSingleton<IImageFilePicker, WpfImageFilePicker>();
         services.AddSingleton<AttachmentBridge>();
@@ -174,7 +181,7 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<ConversationDeletionService>(),
             services.GetRequiredService<ConversationTitleService>(),
             services.GetRequiredService<ILogger<MainWindowViewModel>>(),
-            dispatcher));
+            services.GetRequiredService<IUiDispatcher>()));
         services.AddSingleton<IWorkspaceSelectionController>(services =>
             services.GetRequiredService<MainWindowViewModel>());
         services.AddSingleton<WorkspaceSelectionBridge>();
@@ -186,7 +193,8 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<ActivityPanelPublisher>(),
             services.GetRequiredService<SubagentActivityService>(),
             services.GetRequiredService<ISubagentTaskCoordinator>(),
-            services.GetRequiredService<WebViewHostChannel>(), dispatcher));
+            services.GetRequiredService<WebViewHostChannel>(),
+            services.GetRequiredService<IUiDispatcher>()));
         services.AddSingleton(services => new WebViewMessageRouter(
             services.GetRequiredService<AiProviderSettingsBridge>(),
             services.GetRequiredService<ExtensionSettingsBridge>(),

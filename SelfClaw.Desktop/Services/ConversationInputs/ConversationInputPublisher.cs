@@ -1,5 +1,4 @@
 using SelfClaw.Desktop.Services.ConversationInputs.Views;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -19,14 +18,14 @@ internal sealed class ConversationInputPublisher : IDisposable
     private readonly ConversationInputChangeNotifier _changes;
     private readonly ConversationRunCoordinator _runs;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<ConversationInputPublisher> _logger;
     private Guid? _subscriptionId;
     private Guid? _conversationId;
     private bool _disposed;
 
     public ConversationInputPublisher(IConversationInputStore store, ConversationInputChangeNotifier changes,
-        ConversationRunCoordinator runs, WebViewHostChannel channel, Dispatcher dispatcher,
+        ConversationRunCoordinator runs, WebViewHostChannel channel, IUiDispatcher dispatcher,
         ILogger<ConversationInputPublisher> logger)
     {
         _store = store;
@@ -90,14 +89,14 @@ internal sealed class ConversationInputPublisher : IDisposable
     private void OnChanged(Guid conversationId)
     {
         if (_disposed || _conversationId != conversationId) return;
-        if (!_channel.IsReady || _dispatcher.HasShutdownStarted) return;
+        if (!_channel.IsReady || _dispatcher.IsShuttingDown) return;
         SchedulePush(conversationId);
     }
 
     private void OnRunChanged(ConversationRunChange change)
     {
         if (_disposed || _conversationId != change.Handle.ConversationId) return;
-        if (!_channel.IsReady || _dispatcher.HasShutdownStarted) return;
+        if (!_channel.IsReady || _dispatcher.IsShuttingDown) return;
         SchedulePush(change.Handle.ConversationId);
     }
 
@@ -111,7 +110,7 @@ internal sealed class ConversationInputPublisher : IDisposable
     // unobserved exception or an async-void continuation.
     private void SchedulePush(Guid? expectedConversation)
     {
-        _ = _dispatcher.InvokeAsync(() => PushSafelyAsync(expectedConversation)).Task.Unwrap();
+        _ = _dispatcher.InvokeAsync(() => PushSafelyAsync(expectedConversation)).Unwrap();
     }
 
     private async Task PushSafelyAsync(Guid? expectedConversation)

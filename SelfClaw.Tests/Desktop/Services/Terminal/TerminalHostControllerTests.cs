@@ -1,9 +1,9 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Terminal;
 
@@ -17,7 +17,8 @@ public sealed class TerminalHostControllerTests
         channel.Attach(messages.Add);
         channel.MarkReady();
         var factory = new FakeTerminalSessionFactory();
-        var controller = new TerminalHostController(factory, channel, Dispatcher.CurrentDispatcher);
+        var timerFactory = new ManualUiTimerFactory();
+        var controller = new TerminalHostController(factory, channel, new ImmediateUiDispatcher(), timerFactory);
         using var ready = JsonDocument.Parse("""
             { "cols": 80, "rows": 30 }
             """);
@@ -49,10 +50,15 @@ public sealed class TerminalHostControllerTests
         (await controller.TryWriteEscapeAsync()).Should().BeTrue();
         session.Inputs.Should().EndWith("\x1b");
 
+        session.PublishOutput("hello-pty");
+        timerFactory.Timers.Single().FireTick().Should().BeTrue();
+        messages.Should().Contain(message => message.Contains("hello-pty", StringComparison.Ordinal));
+
         await controller.SetOpenAsync(false, workspaceRootPath: null);
         session.Disposed.Should().BeFalse("closing the drawer keeps the shell session alive");
 
         controller.Dispose();
+        timerFactory.Timers.Single().IsDisposed.Should().BeTrue();
         session.Disposed.Should().BeTrue();
         messages.Should().Contain(message => message.Contains("terminal-state", StringComparison.Ordinal));
     }
@@ -68,7 +74,7 @@ public sealed class TerminalHostControllerTests
         {
             NextStartException = new InvalidOperationException("start failed")
         };
-        var controller = new TerminalHostController(factory, channel, Dispatcher.CurrentDispatcher);
+        var controller = new TerminalHostController(factory, channel, new ImmediateUiDispatcher(), new ManualUiTimerFactory());
         using var payload = JsonDocument.Parse("{}");
 
         (await controller.TryHandleMessageAsync("terminal-ready", payload.RootElement)).Should().BeTrue();

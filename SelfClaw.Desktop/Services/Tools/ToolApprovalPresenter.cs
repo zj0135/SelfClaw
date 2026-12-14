@@ -1,6 +1,6 @@
 using SelfClaw.Desktop.Services.Notifications;
 using System.Text;
-using System.Windows.Threading;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.WebView;
@@ -13,14 +13,14 @@ internal sealed class ToolApprovalPresenter : IDisposable
     private readonly AgentActivityCoordinator _activity;
     private readonly DesktopNotificationService _notifications;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private Guid? _publishedId;
     private bool _disposed;
     private int _queued;
     private long _revision;
 
     public ToolApprovalPresenter(DesktopToolApprovalHandler handler, AgentActivityCoordinator activity,
-        DesktopNotificationService notifications, WebViewHostChannel channel, Dispatcher dispatcher)
+        DesktopNotificationService notifications, WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _handler = handler;
         _activity = activity;
@@ -68,8 +68,8 @@ internal sealed class ToolApprovalPresenter : IDisposable
     private void OnReadyChanged(bool ready) { if (ready) Publish(force: true); }
     private void OnActivityChanged(object? sender, AgentActivitySnapshot snapshot)
     {
-        if (_disposed || _dispatcher.HasShutdownStarted || Interlocked.Exchange(ref _queued, 1) != 0) return;
-        _ = _dispatcher.InvokeAsync(() => { Interlocked.Exchange(ref _queued, 0); Publish(force: false); });
+        if (_disposed || _dispatcher.IsShuttingDown || Interlocked.Exchange(ref _queued, 1) != 0) return;
+        _dispatcher.Post(() => { Interlocked.Exchange(ref _queued, 0); Publish(force: false); });
     }
 
     private void Publish(bool force)

@@ -1,5 +1,5 @@
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -8,7 +8,7 @@ namespace SelfClaw.Desktop.Services.Activities;
 internal sealed class ActivityPanelDelivery : IDisposable
 {
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly TimeProvider _time;
     private readonly ILogger _logger;
     private ActivityPanelWireState? _inFlight;
@@ -18,7 +18,7 @@ internal sealed class ActivityPanelDelivery : IDisposable
     private bool _stalled;
     private bool _disposed;
 
-    internal ActivityPanelDelivery(WebViewHostChannel channel, Dispatcher dispatcher, TimeProvider time, ILogger logger)
+    internal ActivityPanelDelivery(WebViewHostChannel channel, IUiDispatcher dispatcher, TimeProvider time, ILogger logger)
     {
         _channel = channel;
         _dispatcher = dispatcher;
@@ -141,9 +141,9 @@ internal sealed class ActivityPanelDelivery : IDisposable
         _timer?.Dispose();
         _timer = _time.CreateTimer(_ =>
         {
-            if (!_dispatcher.HasShutdownStarted)
+            if (!_dispatcher.IsShuttingDown)
             {
-                _ = _dispatcher.InvokeAsync(() => Retry(state));
+                _dispatcher.Post(() => Retry(state));
             }
         }, null, TimeSpan.FromSeconds(2), Timeout.InfiniteTimeSpan);
     }

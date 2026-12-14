@@ -3,7 +3,6 @@ using SelfClaw.Core.Runtime;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows.Threading;
 using Microsoft.Win32;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -26,7 +25,7 @@ internal sealed class ExtensionSettingsBridge : IDisposable
     private readonly DesktopAgentDefinitionService _agentDefinitionService;
     private readonly IExtensionStateChangeNotifier _stateChangeNotifier;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
 
     public ExtensionSettingsBridge(
@@ -35,7 +34,7 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         DesktopAgentDefinitionService agentDefinitionService,
         IExtensionStateChangeNotifier stateChangeNotifier,
         WebViewHostChannel channel,
-        Dispatcher dispatcher)
+        IUiDispatcher dispatcher)
     {
         _settingsService = settingsService;
         _packageRepository = packageRepository;
@@ -54,10 +53,10 @@ internal sealed class ExtensionSettingsBridge : IDisposable
 
     private void OnStateChanged(long revision)
     {
-        if (_disposed || _dispatcher.HasShutdownStarted) return;
+        if (_disposed || _dispatcher.IsShuttingDown) return;
         if (!_dispatcher.CheckAccess())
         {
-            _ = _dispatcher.InvokeAsync(() => OnStateChanged(revision));
+            _dispatcher.Post(() => OnStateChanged(revision));
             return;
         }
         _channel.PostPush(new { type = "extensions/state-changed", revision });

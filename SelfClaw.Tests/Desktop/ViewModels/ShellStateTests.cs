@@ -12,6 +12,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Workspace;
@@ -207,8 +208,10 @@ public sealed class ShellStateTests
             var approval = new DesktopToolApprovalHandler();
             var questions = new DesktopUserQuestionHandler();
             _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
-            _delivery = new TranscriptDelivery(new WebViewHostChannel(), Dispatcher.CurrentDispatcher);
-            _publisher = new TranscriptPublisher(new TranscriptProjection(paths), _delivery, Dispatcher.CurrentDispatcher);
+            var uiDispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
+            var timerFactory = new WpfUiTimerFactory(Dispatcher.CurrentDispatcher);
+            _delivery = new TranscriptDelivery(new WebViewHostChannel(), timerFactory);
+            _publisher = new TranscriptPublisher(new TranscriptProjection(paths), _delivery, uiDispatcher, timerFactory);
             var turns = new SqliteConversationTurnRepository(database);
             var inputs = new SqliteConversationInputRepository(database);
             _runs = new ConversationRunCoordinator(inputs, inputs, new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
@@ -225,7 +228,7 @@ public sealed class ShellStateTests
                 Agents, changes, workspaces,
                 new ConversationDeletionService(_runs, _sessions, new NoOpSubagentConversationLifecycle(), workspaces, conversations),
                 titleService,
-                NullLogger<MainWindowViewModel>.Instance, Dispatcher.CurrentDispatcher);
+                NullLogger<MainWindowViewModel>.Instance, uiDispatcher);
         }
 
         public DelayedQuery Query { get; } = new();

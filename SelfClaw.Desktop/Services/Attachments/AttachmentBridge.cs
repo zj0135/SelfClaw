@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text.Json;
-using System.Windows.Threading;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
@@ -27,14 +26,14 @@ internal sealed class AttachmentBridge
     private readonly IImageFilePicker _picker;
     private readonly WebViewHostChannel _channel;
     private readonly string _attachmentsRoot;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
 
     public AttachmentBridge(
         IAttachmentStore attachments,
         IImageFilePicker picker,
         WebViewHostChannel channel,
         StoragePaths storagePaths,
-        Dispatcher dispatcher)
+        IUiDispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(attachments);
         ArgumentNullException.ThrowIfNull(picker);
@@ -201,7 +200,7 @@ internal sealed class AttachmentBridge
             return Task.CompletedTask;
         }
 
-        return _dispatcher.InvokeAsync(() => _channel.PostResponse(response)).Task;
+        return _dispatcher.InvokeAsync(() => _channel.PostResponse(response));
     }
 
     private static string ResolveMediaType(string fileName)

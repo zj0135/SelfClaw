@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Subagents;
@@ -13,10 +12,10 @@ internal sealed class ActivityPanelBridge
     private readonly SubagentActivityService _activity;
     private readonly ISubagentTaskCoordinator _tasks;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
 
     public ActivityPanelBridge(ActivityPanelPublisher publisher, SubagentActivityService activity,
-        ISubagentTaskCoordinator tasks, WebViewHostChannel channel, Dispatcher dispatcher)
+        ISubagentTaskCoordinator tasks, WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _publisher = publisher;
         _activity = activity;

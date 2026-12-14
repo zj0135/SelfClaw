@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -46,8 +45,10 @@ internal sealed class ConversationInputTestHarness : IDisposable
         var approval = new DesktopToolApprovalHandler();
         var questions = new DesktopUserQuestionHandler();
         _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
-        _delivery = new TranscriptDelivery(new WebViewHostChannel(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
-        _publisher = new TranscriptPublisher(new TranscriptProjection(Fixture.Paths), _delivery, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        var uiDispatcher = new ImmediateUiDispatcher();
+        var timerFactory = new ManualUiTimerFactory();
+        _delivery = new TranscriptDelivery(new WebViewHostChannel(), timerFactory);
+        _publisher = new TranscriptPublisher(new TranscriptProjection(Fixture.Paths), _delivery, uiDispatcher, timerFactory);
         Agents = new AgentSettingsService(new DesktopAgentDefinitionService(Fixture.Paths),
             new SubagentDefinitionCatalog(Fixture.Paths), new EmptyExtensionSettingsService(),
             new ExtensionStateChangeNotifier());

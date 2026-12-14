@@ -3,7 +3,6 @@ using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.Tools;
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
@@ -184,12 +183,15 @@ public sealed class MainWindowViewModelSubmissionTests
                 hostMessages.Add(json);
                 delivery?.Acknowledge(ReadRevision(json));
             });
-            delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+            var uiDispatcher = new ImmediateUiDispatcher();
+            var timerFactory = new ManualUiTimerFactory();
+            delivery = new TranscriptDelivery(channel, timerFactory);
             channel.MarkReady();
             var transcriptPublisher = new TranscriptPublisher(
                 projection,
                 delivery,
-                Dispatcher.CurrentDispatcher);
+                uiDispatcher,
+                timerFactory);
             var sessions = new ConversationSessionCoordinator(repository, turns, new EmptyConversationCompactionRepository(), runs, transcriptPublisher);
             var titleService = new ConversationTitleService(
                 new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),

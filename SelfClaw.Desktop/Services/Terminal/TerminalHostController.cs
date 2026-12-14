@@ -2,7 +2,7 @@ using System.IO;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using System.Windows.Threading;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -15,7 +15,7 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
 
     private readonly ITerminalSessionFactory _sessionFactory;
     private readonly WebViewHostChannel _webViewHostChannel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private ITerminalSession? _session;
     private string _workingDirectory = ResolveDefaultWorkingDirectory();
     private int _columns = DefaultColumns;
@@ -23,7 +23,7 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
     private bool _isReady;
     private bool _isFocused;
     private readonly TerminalOutputBuffer _output = new();
-    private readonly DispatcherTimer _outputTimer;
+    private readonly IUiTimer _outputTimer;
     private readonly ILogger<TerminalHostController> _logger;
     private readonly SemaphoreSlim _transitions = new(1, 1);
     private int _pendingInputs;
@@ -34,14 +34,19 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
     internal TerminalHostController(
         ITerminalSessionFactory sessionFactory,
         WebViewHostChannel webViewHostChannel,
-        Dispatcher dispatcher,
+        IUiDispatcher dispatcher,
+        IUiTimerFactory timerFactory,
         ILogger<TerminalHostController>? logger = null)
     {
+        ArgumentNullException.ThrowIfNull(sessionFactory);
+        ArgumentNullException.ThrowIfNull(webViewHostChannel);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(timerFactory);
         _sessionFactory = sessionFactory;
         _webViewHostChannel = webViewHostChannel;
         _dispatcher = dispatcher;
         _logger = logger ?? NullLogger<TerminalHostController>.Instance;
-        _outputTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = TimeSpan.FromMilliseconds(33) };
+        _outputTimer = timerFactory.Create(TimeSpan.FromMilliseconds(33));
         _outputTimer.Tick += OnOutputTick;
         _webViewHostChannel.ReadyChanged += OnReadyChanged;
     }
@@ -162,6 +167,7 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
         _disposed = true;
         _outputTimer.Stop();
         _outputTimer.Tick -= OnOutputTick;
+        _outputTimer.Dispose();
         _webViewHostChannel.ReadyChanged -= OnReadyChanged;
         await _transitions.WaitAsync();
         try { await StopSessionAsync(); }
@@ -276,13 +282,15 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
 
     private void OnExited(object? sender, int? exitCode)
     {
-        if (_disposed || _dispatcher.HasShutdownStarted) return;
-        _ = _dispatcher.InvokeAsync(async () =>
-        {
-            try { await CompleteExitedSessionAsync(sender, exitCode); }
-            catch (OperationCanceledException) { throw; }
-            catch (Exception exception) { _logger.LogError(exception, "Terminal exit cleanup failed."); }
-        });
+        if (_disposed || _dispatcher.IsShuttingDown) return;
+        _dispatcher.Post(() => _ = HandleExitedSessionAsync(sender, exitCode));
+    }
+
+    private async Task HandleExitedSessionAsync(object? sender, int? exitCode)
+    {
+        try { await CompleteExitedSessionAsync(sender, exitCode); }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception exception) { _logger.LogError(exception, "Terminal exit cleanup failed."); }
     }
 
     private async Task CompleteExitedSessionAsync(object? sender, int? exitCode)

@@ -2,7 +2,6 @@ using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.Workspace.Models;
-using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
@@ -33,7 +32,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
     private readonly ConversationWorkspaceService _workspaces;
     private readonly ConversationDeletionService _deletion;
     private readonly ConversationTitleService _titleService;
-    private readonly Dispatcher? _dispatcher;
+    private readonly IUiDispatcher? _dispatcher;
     private readonly ILogger<MainWindowViewModel> _logger;
 
     private readonly List<ConversationRecord> _allConversations = [];
@@ -65,7 +64,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
         ConversationDeletionService deletion,
         ConversationTitleService titleService,
         ILogger<MainWindowViewModel> logger,
-        Dispatcher? dispatcher = null)
+        IUiDispatcher? dispatcher = null)
     {
         _conversationRepository = conversationRepository;
         _runs = runs;
@@ -689,9 +688,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable,
 
     private void RunOnUi(Action action)
     {
-        if (_disposed || _dispatcher?.HasShutdownStarted == true) return;
+        if (_disposed || _dispatcher?.IsShuttingDown == true) return;
         if (_dispatcher is not null && !_dispatcher.CheckAccess())
-            _ = _dispatcher.InvokeAsync(() => { if (!_disposed) action(); });
+            _dispatcher.Post(() => { if (!_disposed) action(); });
         else action();
     }
 

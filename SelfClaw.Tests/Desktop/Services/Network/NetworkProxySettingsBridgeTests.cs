@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
@@ -84,34 +83,29 @@ public sealed class NetworkProxySettingsBridgeTests : IDisposable
     }
 
     [Fact]
-    public Task Saving_broadcasts_one_state_push_without_a_request_id()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            var bridge = CreateBridge(out _);
-            using var document = JsonDocument.Parse("""{ "requestId": "save-2", "mode": "System" }""");
+    public async Task Saving_broadcasts_one_state_push_without_a_request_id()
+    {
+        var bridge = CreateBridge(out _);
+        using var document = JsonDocument.Parse("""{ "requestId": "save-2", "mode": "System" }""");
 
-            await bridge.TryHandleAsync("network-proxy/save", document.RootElement);
-            // 推送经 InvokeAsync 排在 Dispatcher 队列上，让队列先跑完再断言。
-            await Dispatcher.Yield(DispatcherPriority.Background);
+        await bridge.TryHandleAsync("network-proxy/save", document.RootElement);
 
-            _posted.Should().ContainSingle();
-            var push = JsonDocument.Parse(_posted[0]).RootElement;
-            push.GetProperty("type").GetString().Should().Be("network-proxy/state");
-            push.TryGetProperty("requestId", out _).Should().BeFalse();
-            push.GetProperty("mode").GetString().Should().Be("System");
-        });
+        _posted.Should().ContainSingle();
+        var push = JsonDocument.Parse(_posted[0]).RootElement;
+        push.GetProperty("type").GetString().Should().Be("network-proxy/state");
+        push.TryGetProperty("requestId", out _).Should().BeFalse();
+        push.GetProperty("mode").GetString().Should().Be("System");
+    }
 
     [Fact]
-    public Task Reading_does_not_broadcast()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            var bridge = CreateBridge(out _);
+    public async Task Reading_does_not_broadcast()
+    {
+        var bridge = CreateBridge(out _);
 
-            await bridge.TryHandleAsync("network-proxy/get", Parse("{\"requestId\":\"get-1\"}"));
-            await Dispatcher.Yield(DispatcherPriority.Background);
+        await bridge.TryHandleAsync("network-proxy/get", Parse("{\"requestId\":\"get-1\"}"));
 
-            _posted.Should().BeEmpty();
-        });
+        _posted.Should().BeEmpty();
+    }
 
     public void Dispose()
     {
@@ -129,7 +123,7 @@ public sealed class NetworkProxySettingsBridgeTests : IDisposable
         return new NetworkProxySettingsBridge(
             service,
             channel,
-            Dispatcher.CurrentDispatcher,
+            new ImmediateUiDispatcher(),
             NullLogger<NetworkProxySettingsBridge>.Instance);
     }
 

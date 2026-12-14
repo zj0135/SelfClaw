@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Desktop.Services.WebView;
@@ -13,7 +13,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
     private readonly ActivityPanelSnapshotBuilder _builder;
     private readonly IActivityPanelScopeSource _source;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<ActivityPanelPublisher> _logger;
     private readonly ActivityPanelDelivery _delivery;
     private ActivityPanelQuery? _query;
@@ -26,7 +26,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
     private bool _disposed;
 
     public ActivityPanelPublisher(SubagentActivityService activity, ActivityPanelSnapshotBuilder builder,
-        IActivityPanelScopeSource source, WebViewHostChannel channel, Dispatcher dispatcher,
+        IActivityPanelScopeSource source, WebViewHostChannel channel, IUiDispatcher dispatcher,
         ILogger<ActivityPanelPublisher> logger, TimeProvider? time = null)
     {
         _activity = activity;
@@ -127,8 +127,8 @@ internal sealed class ActivityPanelPublisher : IDisposable
 
     private void OnActivityChanged(Guid parent)
     {
-        if (_dispatcher.HasShutdownStarted) return;
-        _ = _dispatcher.InvokeAsync(() =>
+        if (_dispatcher.IsShuttingDown) return;
+        _dispatcher.Post(() =>
         {
             if (_disposed || _query?.ParentConversationId != parent) return;
             if (_activity.IsScopeClosed(parent))

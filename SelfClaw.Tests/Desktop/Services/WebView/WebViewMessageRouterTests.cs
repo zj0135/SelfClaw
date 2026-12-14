@@ -7,7 +7,6 @@ using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using System.Reflection;
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
@@ -624,17 +623,20 @@ public sealed class WebViewMessageRouterTests
                 NullLogger<AgentActivityCoordinator>.Instance);
             HostChannel = new WebViewHostChannel();
             HostChannel.Attach(PostedJson.Add);
-            _transcriptDelivery = new TranscriptDelivery(HostChannel, Dispatcher.CurrentDispatcher);
+            var uiDispatcher = new ImmediateUiDispatcher();
+            var timerFactory = new ManualUiTimerFactory();
+            _transcriptDelivery = new TranscriptDelivery(HostChannel, timerFactory);
             _transcriptPublisher = new TranscriptPublisher(
                 new TranscriptProjection(storagePaths),
                 _transcriptDelivery,
-                Dispatcher.CurrentDispatcher);
+                uiDispatcher,
+                timerFactory);
             var attachmentBridge = new AttachmentBridge(
                 new AttachmentStore(storagePaths),
                 new NoOpImageFilePicker(),
                 HostChannel,
                 storagePaths,
-                Dispatcher.CurrentDispatcher);
+                uiDispatcher);
             var turns = new RecordingConversationTurnRepository(ConversationRepository);
             var inputs = new EmptyConversationInputRepository();
             _runs = new ConversationRunCoordinator(inputs, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
@@ -671,16 +673,17 @@ public sealed class WebViewMessageRouterTests
                 Unused<IExtensionSettingsService>(),
                 Unused<IExtensionPackageRepository>(),
                 agentDefinitions,
-                ExtensionStateChangeNotifier, HostChannel, Dispatcher.CurrentDispatcher);
+                ExtensionStateChangeNotifier, HostChannel, uiDispatcher);
             _terminalHostController = new TerminalHostController(
                 Unused<ITerminalSessionFactory>(),
                 HostChannel,
-                Dispatcher.CurrentDispatcher);
+                uiDispatcher,
+                timerFactory);
             _approvalPresenter = new SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter(approvalHandler, _activityCoordinator,
-                new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance), HostChannel, Dispatcher.CurrentDispatcher);
+                new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance), HostChannel, uiDispatcher);
             Questions = questionHandler;
             _questionPresenter = new SelfClaw.Desktop.Services.Questions.UserQuestionPresenter(
-                questionHandler, _activityCoordinator, HostChannel, Dispatcher.CurrentDispatcher);
+                questionHandler, _activityCoordinator, HostChannel, uiDispatcher);
             Router = new WebViewMessageRouter(
                 aiProviderBridge,
                 extensionBridge,
@@ -689,17 +692,17 @@ public sealed class WebViewMessageRouterTests
                 new DirectCompressionSettingsBridge(
                     new DirectCompressionSettingsService(settingsStore, new StubAiModelCatalog()),
                     HostChannel,
-                    Dispatcher.CurrentDispatcher,
+                    uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<DirectCompressionSettingsBridge>.Instance),
                 new WorkspaceToolsSettingsBridge(
                     new WorkspaceToolsSettingsService(settingsStore),
                     HostChannel,
-                    Dispatcher.CurrentDispatcher,
+                    uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceToolsSettingsBridge>.Instance),
                 new SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge(
                     new SelfClaw.Desktop.Services.Network.NetworkProxySettingsService(settingsStore),
                     HostChannel,
-                    Dispatcher.CurrentDispatcher,
+                    uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge>.Instance),
                 new WorkspaceSelectionBridge(
                     viewModel,

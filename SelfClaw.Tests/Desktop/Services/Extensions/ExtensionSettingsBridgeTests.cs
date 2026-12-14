@@ -10,6 +10,7 @@ using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions;
 using SelfClaw.Core.Options;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Extensions;
 
@@ -187,7 +188,7 @@ public sealed class ExtensionSettingsBridgeTests : IDisposable
             repository,
             agentDefinitionService ?? CreateAgentService(),
             stateChangeNotifier ?? new ExtensionStateChangeNotifier(),
-            new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(), System.Windows.Threading.Dispatcher.CurrentDispatcher);
+            new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(), new ImmediateUiDispatcher());
     }
 
     private DesktopAgentDefinitionService CreateAgentService()

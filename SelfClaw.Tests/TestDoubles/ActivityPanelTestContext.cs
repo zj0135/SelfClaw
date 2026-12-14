@@ -1,7 +1,9 @@
 using System.Text.Json;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Activities;
+using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;
 
@@ -12,10 +14,10 @@ internal sealed class ActivityPanelTestContext : IDisposable
     internal ActivityPanelTestContext(SubagentActivityTestContext activity, Guid? parent, Xunit.Abstractions.ITestOutputHelper? trace = null)
     {
         Source = new ActivityPanelTestScope(parent);
-        var dispatcher = Dispatcher.CurrentDispatcher;
+        Dispatcher = new WpfUiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
         Channel.Attach(json =>
         {
-            dispatcher.VerifyAccess();
+            Dispatcher.VerifyAccess();
             using var document = JsonDocument.Parse(json);
             Messages.Add(document.RootElement.Clone());
             trace?.WriteLine(json);
@@ -23,9 +25,10 @@ internal sealed class ActivityPanelTestContext : IDisposable
         Channel.MarkReady();
         Publisher = new ActivityPanelPublisher(activity.Service,
             new ActivityPanelSnapshotBuilder(activity.Service, StoragePathDefaults.CreateDefault()),
-            Source, Channel, Dispatcher.CurrentDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
+            Source, Channel, Dispatcher, NullLogger<ActivityPanelPublisher>.Instance);
     }
 
+    internal IUiDispatcher Dispatcher { get; }
     internal WebViewHostChannel Channel { get; } = new();
     internal ActivityPanelTestScope Source { get; }
     internal ActivityPanelPublisher Publisher { get; }

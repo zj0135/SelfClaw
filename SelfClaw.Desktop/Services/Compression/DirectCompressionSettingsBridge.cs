@@ -1,6 +1,6 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -14,14 +14,14 @@ internal sealed class DirectCompressionSettingsBridge : IDisposable
 {
     private readonly DirectCompressionSettingsService _settingsService;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<DirectCompressionSettingsBridge> _logger;
     private bool _disposed;
 
     public DirectCompressionSettingsBridge(
         DirectCompressionSettingsService settingsService,
         WebViewHostChannel channel,
-        Dispatcher dispatcher,
+        IUiDispatcher dispatcher,
         ILogger<DirectCompressionSettingsBridge> logger)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
@@ -86,7 +86,7 @@ internal sealed class DirectCompressionSettingsBridge : IDisposable
     // 变更可能来自任何调用方，所以推送时重读一次服务，而不是复用某次保存的返回值。
     private async Task PublishAsync()
     {
-        if (_disposed || _dispatcher.HasShutdownStarted)
+        if (_disposed || _dispatcher.IsShuttingDown)
         {
             return;
         }

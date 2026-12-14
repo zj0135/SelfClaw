@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Desktop.Services.Activities;
@@ -12,10 +11,10 @@ namespace SelfClaw.Tests.Desktop.Services.Activities;
 public sealed class ActivityPanelDeliveryTests
 {
     [Fact]
-    public Task Reset_discards_old_delivery_and_dispose_permanently_rejects_reuse() => WpfDispatcherTest.RunAsync(() =>
+    public void Reset_discards_old_delivery_and_dispose_permanently_rejects_reuse()
     {
         var channel = new WebViewHostChannel();
-        using var delivery = new ActivityPanelDelivery(channel, Dispatcher.CurrentDispatcher, TimeProvider.System, NullLogger.Instance);
+        using var delivery = new ActivityPanelDelivery(channel, new ImmediateUiDispatcher(), TimeProvider.System, NullLogger.Instance);
         var received = new List<long>();
         channel.Attach(json =>
         {
@@ -37,14 +36,13 @@ public sealed class ActivityPanelDeliveryTests
         offer.Should().Throw<ObjectDisposedException>();
         var reset = () => delivery.Reset();
         reset.Should().Throw<ObjectDisposedException>();
-        return Task.CompletedTask;
-    });
+    }
 
     [Fact]
-    public Task Reentrant_ack_and_not_ready_delivery_do_not_leave_a_phantom_inflight() => WpfDispatcherTest.RunAsync(() =>
+    public void Reentrant_ack_and_not_ready_delivery_do_not_leave_a_phantom_inflight()
     {
         var channel = new WebViewHostChannel();
-        using var delivery = new ActivityPanelDelivery(channel, Dispatcher.CurrentDispatcher, TimeProvider.System, NullLogger.Instance);
+        using var delivery = new ActivityPanelDelivery(channel, new ImmediateUiDispatcher(), TimeProvider.System, NullLogger.Instance);
         var received = new List<long>();
         channel.Attach(json =>
         {
@@ -62,6 +60,5 @@ public sealed class ActivityPanelDeliveryTests
         delivery.Offer(state with { Revision = 2 });
         received.Should().Equal(1, 2);
         delivery.Acknowledge(state.SubscriptionId, 2).Should().BeFalse();
-        return Task.CompletedTask;
-    });
+    }
 }

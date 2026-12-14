@@ -12,6 +12,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.Activities;
+using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
@@ -34,12 +35,14 @@ public sealed class DesktopActivityWebViewTests(ITestOutputHelper output)
             var executions = tasks.Select((task, index) => activity.CreateExecutor(task, runtimes[index]).ExecuteAsync(task, shutdown.Token)).ToArray();
             await Task.WhenAll(runtimes.Select(runtime => runtime.Started.Task));
             var channel = new WebViewHostChannel();
-        using var delivery = new TranscriptDelivery(channel, Dispatcher.CurrentDispatcher);
+            var uiDispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
+            var timerFactory = new WpfUiTimerFactory(Dispatcher.CurrentDispatcher);
+            using var delivery = new TranscriptDelivery(channel, timerFactory);
             var source = new ActivityPanelTestScope(parent.Id);
             using var publisher = new ActivityPanelPublisher(activity.Service,
                 new ActivityPanelSnapshotBuilder(activity.Service, StoragePathDefaults.CreateDefault()), source, channel,
-                Dispatcher.CurrentDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
-            var bridge = new ActivityPanelBridge(publisher, activity.Service, activity.CreateCoordinator(), channel, Dispatcher.CurrentDispatcher);
+                uiDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
+            var bridge = new ActivityPanelBridge(publisher, activity.Service, activity.CreateCoordinator(), channel, uiDispatcher);
             using var webView = new WebView2();
             var window = new Window { Content = webView, Width = 1280, Height = 800, ShowInTaskbar = false, ShowActivated = false, Title = "SelfClaw activity verification" };
             var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "../../../../"));

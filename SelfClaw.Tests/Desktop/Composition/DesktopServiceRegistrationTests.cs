@@ -8,6 +8,7 @@ using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions.Skills;
@@ -38,6 +39,8 @@ public sealed class DesktopServiceRegistrationTests
 
                 var store = provider.GetRequiredService<IConversationInputStore>();
                 store.Should().BeOfType<SqliteConversationInputRepository>();
+                provider.GetRequiredService<IUiDispatcher>().Should().BeOfType<WpfUiDispatcher>();
+                provider.GetRequiredService<IUiTimerFactory>().Should().BeOfType<WpfUiTimerFactory>();
                 provider.GetRequiredService<IConversationInputSchedulerStore>().Should().BeSameAs(store);
                 provider.GetRequiredService<IConversationInputUpdateStore>().Should().BeSameAs(store);
                 provider.GetRequiredService<IConversationInputRepository>().Should().BeSameAs(store);

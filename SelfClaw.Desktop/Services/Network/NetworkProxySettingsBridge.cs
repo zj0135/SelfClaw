@@ -1,6 +1,6 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -15,14 +15,14 @@ internal sealed class NetworkProxySettingsBridge : IDisposable
 {
     private readonly NetworkProxySettingsService _settingsService;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<NetworkProxySettingsBridge> _logger;
     private bool _disposed;
 
     public NetworkProxySettingsBridge(
         NetworkProxySettingsService settingsService,
         WebViewHostChannel channel,
-        Dispatcher dispatcher,
+        IUiDispatcher dispatcher,
         ILogger<NetworkProxySettingsBridge> logger)
     {
         ArgumentNullException.ThrowIfNull(settingsService);
@@ -87,7 +87,7 @@ internal sealed class NetworkProxySettingsBridge : IDisposable
     // The change may come from any caller, so reread the service instead of reusing a save's return value.
     private async Task PublishAsync()
     {
-        if (_disposed || _dispatcher.HasShutdownStarted)
+        if (_disposed || _dispatcher.IsShuttingDown)
         {
             return;
         }

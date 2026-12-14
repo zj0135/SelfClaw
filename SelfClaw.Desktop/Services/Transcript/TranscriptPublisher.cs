@@ -1,5 +1,5 @@
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Transcript.Views;
-using System.Windows.Threading;
 using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -11,8 +11,8 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
 
     private readonly TranscriptProjection _projection;
     private readonly TranscriptDelivery _delivery;
-    private readonly Dispatcher _dispatcher;
-    private readonly DispatcherTimer _streamingTimer;
+    private readonly IUiDispatcher _dispatcher;
+    private readonly IUiTimer _streamingTimer;
     private Func<bool, TranscriptProjectionRequest>? _requestFactory;
     private bool _streamingPublishPending;
     private bool _pendingAutoScroll;
@@ -22,15 +22,17 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
     public TranscriptPublisher(
         TranscriptProjection projection,
         TranscriptDelivery delivery,
-        Dispatcher dispatcher)
+        IUiDispatcher dispatcher,
+        IUiTimerFactory timerFactory)
     {
+        ArgumentNullException.ThrowIfNull(projection);
+        ArgumentNullException.ThrowIfNull(delivery);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(timerFactory);
         _projection = projection;
         _delivery = delivery;
         _dispatcher = dispatcher;
-        _streamingTimer = new DispatcherTimer(DispatcherPriority.Background, dispatcher)
-        {
-            Interval = StreamingPublishInterval
-        };
+        _streamingTimer = timerFactory.Create(StreamingPublishInterval);
         _streamingTimer.Tick += OnStreamingTimerTick;
     }
 
@@ -48,16 +50,14 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
 
     public void RequestStreamingPublish(bool autoScroll)
     {
-        if (Volatile.Read(ref _disposeStarted) != 0 || _dispatcher.HasShutdownStarted)
+        if (Volatile.Read(ref _disposeStarted) != 0 || _dispatcher.IsShuttingDown)
         {
             return;
         }
 
         if (!_dispatcher.CheckAccess())
         {
-            _ = _dispatcher.BeginInvoke(
-                () => RequestStreamingPublish(autoScroll),
-                DispatcherPriority.Background);
+            _dispatcher.Post(() => RequestStreamingPublish(autoScroll));
             return;
         }
 
@@ -66,13 +66,13 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
         _pendingAutoScroll |= autoScroll;
 
         var elapsed = DateTimeOffset.UtcNow - _lastStreamingPublishAtUtc;
-        if (!_streamingTimer.IsEnabled && elapsed >= StreamingPublishInterval)
+        if (!_streamingTimer.IsRunning && elapsed >= StreamingPublishInterval)
         {
             FlushStreamingPublish();
             return;
         }
 
-        if (_streamingTimer.IsEnabled)
+        if (_streamingTimer.IsRunning)
         {
             return;
         }
@@ -85,16 +85,14 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
 
     public void PublishNow(bool autoScroll)
     {
-        if (Volatile.Read(ref _disposeStarted) != 0 || _dispatcher.HasShutdownStarted)
+        if (Volatile.Read(ref _disposeStarted) != 0 || _dispatcher.IsShuttingDown)
         {
             return;
         }
 
         if (!_dispatcher.CheckAccess())
         {
-            _ = _dispatcher.BeginInvoke(
-                () => PublishNow(autoScroll),
-                DispatcherPriority.Background);
+            _dispatcher.Post(() => PublishNow(autoScroll));
             return;
         }
 
@@ -120,6 +118,7 @@ internal sealed class TranscriptPublisher : ITranscriptChangeSink, IDisposable
 
         _streamingTimer.Stop();
         _streamingTimer.Tick -= OnStreamingTimerTick;
+        _streamingTimer.Dispose();
         _requestFactory = null;
         _streamingPublishPending = false;
     }

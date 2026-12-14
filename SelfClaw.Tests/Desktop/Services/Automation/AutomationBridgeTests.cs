@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
@@ -11,6 +10,7 @@ using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Core.Options;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Automation;
 
@@ -330,7 +330,7 @@ public sealed class AutomationBridgeTests : IDisposable
             new DesktopSettingsJsonStore(paths),
             paths,
             new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(),
-            Dispatcher.CurrentDispatcher,
+            new ImmediateUiDispatcher(),
             NullLogger<AutomationBridge>.Instance);
         return new Harness(taskStore, runStore, turns, notifier, bridge);
     }

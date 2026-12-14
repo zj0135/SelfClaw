@@ -1,5 +1,5 @@
 using System.Text.Json;
-using System.Windows.Threading;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -16,10 +16,10 @@ internal sealed class ConversationInputBridge
     private readonly ConversationInputService _inputs;
     private readonly ConversationInputPublisher _publisher;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
 
     public ConversationInputBridge(ConversationInputService inputs, ConversationInputPublisher publisher,
-        WebViewHostChannel channel, Dispatcher dispatcher)
+        WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _inputs = inputs;
         _publisher = publisher;
@@ -103,7 +103,7 @@ internal sealed class ConversationInputBridge
             status = result.Status.ToString().ToLowerInvariant(), conflict,
             reason = result.Reason ?? (conflict ? ConversationInputReason.QueueRevisionConflict : null),
             inputId = result.Input?.Id, revision = result.Input?.Revision, queueRevision = result.QueueRevision
-        })).Task;
+        }));
     }
 
     private Task ReplyStateAsync(string operation, string? requestId, ConversationInputQueueState state)
@@ -112,7 +112,7 @@ internal sealed class ConversationInputBridge
             type = "conversation-input/result", requestId, operation, ok = true,
             conversationId = state.ConversationId, queueRevision = state.QueueRevision,
             paused = state.Paused, pauseReason = state.PauseReason
-        })).Task;
+        }));
 
     private async Task ReplyDetailAsync(string? requestId, Guid inputId, CancellationToken cancellationToken)
     {

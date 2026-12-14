@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
@@ -100,34 +99,29 @@ public sealed class DirectCompressionSettingsBridgeTests : IDisposable
     }
 
     [Fact]
-    public Task Saving_broadcasts_one_state_push_without_a_request_id()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            var bridge = CreateBridge(out _);
-            using var document = JsonDocument.Parse("""{ "requestId": "save-2", "policy": { "enabled": false } }""");
+    public async Task Saving_broadcasts_one_state_push_without_a_request_id()
+    {
+        var bridge = CreateBridge(out _);
+        using var document = JsonDocument.Parse("""{ "requestId": "save-2", "policy": { "enabled": false } }""");
 
-            await bridge.TryHandleAsync("direct-compression/save", document.RootElement);
-            // 推送经 InvokeAsync 排在 Dispatcher 队列上，让队列先跑完再断言。
-            await Dispatcher.Yield(DispatcherPriority.Background);
+        await bridge.TryHandleAsync("direct-compression/save", document.RootElement);
 
-            _posted.Should().ContainSingle();
-            var push = JsonDocument.Parse(_posted[0]).RootElement;
-            push.GetProperty("type").GetString().Should().Be("direct-compression/state");
-            push.TryGetProperty("requestId", out _).Should().BeFalse();
-            push.GetProperty("policy").GetProperty("enabled").GetBoolean().Should().BeFalse();
-        });
+        _posted.Should().ContainSingle();
+        var push = JsonDocument.Parse(_posted[0]).RootElement;
+        push.GetProperty("type").GetString().Should().Be("direct-compression/state");
+        push.TryGetProperty("requestId", out _).Should().BeFalse();
+        push.GetProperty("policy").GetProperty("enabled").GetBoolean().Should().BeFalse();
+    }
 
     [Fact]
-    public Task Reading_does_not_broadcast()
-        => WpfDispatcherTest.RunAsync(async () =>
-        {
-            var bridge = CreateBridge(out _);
+    public async Task Reading_does_not_broadcast()
+    {
+        var bridge = CreateBridge(out _);
 
-            await bridge.TryHandleAsync("direct-compression/get", Parse("{\"requestId\":\"get-1\"}"));
-            await Dispatcher.Yield(DispatcherPriority.Background);
+        await bridge.TryHandleAsync("direct-compression/get", Parse("{\"requestId\":\"get-1\"}"));
 
-            _posted.Should().BeEmpty();
-        });
+        _posted.Should().BeEmpty();
+    }
 
     public void Dispose()
     {
@@ -149,7 +143,7 @@ public sealed class DirectCompressionSettingsBridgeTests : IDisposable
         return new DirectCompressionSettingsBridge(
             service,
             channel,
-            Dispatcher.CurrentDispatcher,
+            new ImmediateUiDispatcher(),
             NullLogger<DirectCompressionSettingsBridge>.Instance);
     }
 

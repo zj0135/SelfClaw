@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -39,7 +38,7 @@ internal sealed class AutomationBridge : IDisposable
     private readonly DesktopSettingsJsonStore _settingsStore;
     private readonly TranscriptProjection _transcriptProjection;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<AutomationBridge> _logger;
     private bool _disposed;
 
@@ -58,7 +57,7 @@ internal sealed class AutomationBridge : IDisposable
         DesktopSettingsJsonStore settingsStore,
         StoragePaths storagePaths,
         WebViewHostChannel channel,
-        Dispatcher dispatcher,
+        IUiDispatcher dispatcher,
         ILogger<AutomationBridge> logger)
     {
         _taskStore = taskStore;
@@ -132,14 +131,14 @@ internal sealed class AutomationBridge : IDisposable
 
     private void OnChanged(string reason, Guid? taskId, Guid? runId)
     {
-        if (_disposed || _dispatcher.HasShutdownStarted)
+        if (_disposed || _dispatcher.IsShuttingDown)
         {
             return;
         }
 
         if (!_dispatcher.CheckAccess())
         {
-            _ = _dispatcher.InvokeAsync(() => OnChanged(reason, taskId, runId));
+            _dispatcher.Post(() => OnChanged(reason, taskId, runId));
             return;
         }
 
