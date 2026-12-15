@@ -2,11 +2,15 @@ using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfClaw.Application;
+using SelfClaw.Application.Attachments;
+using SelfClaw.Application.Settings;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Automation;
-using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.ConversationInputs;
+using SelfClaw.Desktop.Services.Dialogs;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Infrastructure;
@@ -41,6 +45,7 @@ public sealed class DesktopServiceRegistrationTests
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
                 services.AddSelfClawWindowsPlatform();
+                services.AddSelfClawApplication();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -48,6 +53,12 @@ public sealed class DesktopServiceRegistrationTests
                 store.Should().BeOfType<SqliteConversationInputRepository>();
                 provider.GetRequiredService<IUiDispatcher>().Should().BeOfType<WpfUiDispatcher>();
                 provider.GetRequiredService<IUiTimerFactory>().Should().BeOfType<WpfUiTimerFactory>();
+                provider.GetRequiredService<IFileDialogService>().Should().BeOfType<WpfFileDialogService>();
+                provider.GetRequiredService<AttachmentAppService>().Should().NotBeNull();
+                provider.GetRequiredService<AppearanceSettingsService>().Should().NotBeNull();
+                provider.GetRequiredService<ConversationWorkspaceService>().Should().NotBeNull();
+                provider.GetRequiredService<INetworkProxySource>().Should().BeSameAs(provider.GetRequiredService<NetworkProxySettingsService>());
+                provider.GetRequiredService<IWorkspaceShellPreferenceSource>().Should().BeSameAs(provider.GetRequiredService<WorkspaceToolsSettingsService>());
                 provider.GetRequiredService<ISecretProtector>().Should().BeOfType<DpapiSecretProtector>();
                 provider.GetRequiredService<IProcessJobFactory>().Should().BeOfType<WindowsProcessJobFactory>();
                 provider.GetRequiredService<IShellExecutableLocator>().Should().BeOfType<WindowsShellExecutableLocator>();
@@ -88,6 +99,7 @@ public sealed class DesktopServiceRegistrationTests
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
                 services.AddSelfClawWindowsPlatform();
+                services.AddSelfClawApplication();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -124,6 +136,7 @@ public sealed class DesktopServiceRegistrationTests
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
                 services.AddSelfClawWindowsPlatform();
+                services.AddSelfClawApplication();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -156,6 +169,7 @@ public sealed class DesktopServiceRegistrationTests
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
                 services.AddSelfClawWindowsPlatform();
+                services.AddSelfClawApplication();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 

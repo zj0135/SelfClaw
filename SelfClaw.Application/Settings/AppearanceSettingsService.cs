@@ -1,9 +1,7 @@
-using SelfClaw.Desktop.Services.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using SelfClaw.Desktop.Services.Appearance.Models;
 
-namespace SelfClaw.Desktop.Services.Appearance;
+namespace SelfClaw.Application.Settings;
 
 /// <summary>
 /// 外观偏好的读写。真值在 desktop-settings.json 的 appearance 节点；前端的
@@ -83,8 +81,11 @@ public sealed class AppearanceSettingsService
     /// </summary>
     public bool CachedIsDark => _cached is { } settings && IsDark(settings);
 
-    internal static bool IsDark(AppearanceSettings settings)
-        => string.Equals(settings.ResolvedTheme, "dark", StringComparison.OrdinalIgnoreCase);
+    public static bool IsDark(AppearanceSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return string.Equals(settings.ResolvedTheme, "dark", StringComparison.OrdinalIgnoreCase);
+    }
 
     private static AppearanceSettings Normalize(AppearanceSettings? settings)
     {

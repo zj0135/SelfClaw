@@ -2,9 +2,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Settings;
 
-namespace SelfClaw.Desktop.Services.Network;
+namespace SelfClaw.Application.Settings;
 
 /// <summary>
 /// Owns the "which network exit do SelfClaw's requests use" setting in desktop-settings.json. The service is

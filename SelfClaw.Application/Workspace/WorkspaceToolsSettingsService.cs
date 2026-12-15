@@ -1,10 +1,10 @@
-using SelfClaw.Core.Interfaces;
-using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SelfClaw.Application.Settings;
+using SelfClaw.Core.Interfaces;
+using SelfClaw.Core.Models;
 
-namespace SelfClaw.Desktop.Services.Tools;
+namespace SelfClaw.Application.Workspace;
 
 /// <summary>
 /// Owns the "which shell does run_shell_command use" setting in desktop-settings.json, and resolves the
@@ -62,6 +62,7 @@ public sealed class WorkspaceToolsSettingsService : IWorkspaceShellPreferenceSou
         WorkspaceShellKind shellKind,
         CancellationToken cancellationToken = default)
     {
+        WorkspaceShellPreference committed;
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -74,13 +75,16 @@ public sealed class WorkspaceToolsSettingsService : IWorkspaceShellPreferenceSou
             var next = new WorkspaceShellPreference(shellKind);
             await _settingsStore.WriteNodeAsync(SettingsNodeName, next, JsonOptions, cancellationToken).ConfigureAwait(false);
             _preference = next;
-            NotifyChanged();
-            return _preference;
+            committed = next;
         }
         finally
         {
             _gate.Release();
         }
+
+        // 在锁外触发：订阅者可能同步回读 GetPreferenceAsync。
+        NotifyChanged(committed);
+        return committed;
     }
 
     public IReadOnlyList<WorkspaceShellAvailability> GetShells()
@@ -129,11 +133,11 @@ public sealed class WorkspaceToolsSettingsService : IWorkspaceShellPreferenceSou
             : new WorkspaceShellPreference();
     }
 
-    private void NotifyChanged()
+    private void NotifyChanged(WorkspaceShellPreference preference)
     {
         foreach (var subscriber in Changed?.GetInvocationList().Cast<Action<WorkspaceShellPreference>>() ?? [])
         {
-            subscriber(_preference);
+            subscriber(preference);
         }
     }
 }

@@ -1,11 +1,9 @@
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Settings;
 
-namespace SelfClaw.Desktop.Services.Compression;
+namespace SelfClaw.Application.Settings;
 
 /// <summary>
 /// Direct 上下文压缩设置的读写。真值在 desktop-settings.json 的 direct_compression 节点。

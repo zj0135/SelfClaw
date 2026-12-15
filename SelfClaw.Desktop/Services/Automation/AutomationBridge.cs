@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.WebView;

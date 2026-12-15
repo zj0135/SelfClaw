@@ -1,9 +1,8 @@
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using SelfClaw.Core.Options;
 
-namespace SelfClaw.Desktop.Services.Settings;
+namespace SelfClaw.Application.Settings;
 
 public sealed class DesktopSettingsJsonStore
 {

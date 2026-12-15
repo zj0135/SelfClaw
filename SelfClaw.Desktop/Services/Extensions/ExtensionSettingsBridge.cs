@@ -3,7 +3,6 @@ using SelfClaw.Core.Runtime;
 using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Win32;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.WebView;
@@ -24,6 +23,7 @@ internal sealed class ExtensionSettingsBridge : IDisposable
     private readonly IExtensionPackageRepository _packageRepository;
     private readonly DesktopAgentDefinitionService _agentDefinitionService;
     private readonly IExtensionStateChangeNotifier _stateChangeNotifier;
+    private readonly IFileDialogService _fileDialogs;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
@@ -33,13 +33,16 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         IExtensionPackageRepository packageRepository,
         DesktopAgentDefinitionService agentDefinitionService,
         IExtensionStateChangeNotifier stateChangeNotifier,
+        IFileDialogService fileDialogs,
         WebViewHostChannel channel,
         IUiDispatcher dispatcher)
     {
+        ArgumentNullException.ThrowIfNull(fileDialogs);
         _settingsService = settingsService;
         _packageRepository = packageRepository;
         _agentDefinitionService = agentDefinitionService;
         _stateChangeNotifier = stateChangeNotifier;
+        _fileDialogs = fileDialogs;
         _channel = channel;
         _dispatcher = dispatcher;
         _stateChangeNotifier.StateChanged += OnStateChanged;
@@ -66,6 +69,7 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         string type,
         JsonElement payload,
         string? activeAgentId = null,
+        nint ownerHandle = default,
         CancellationToken cancellationToken = default)
     {
         if (!type.StartsWith(MessagePrefix, StringComparison.Ordinal))
@@ -82,7 +86,7 @@ internal sealed class ExtensionSettingsBridge : IDisposable
                 case "extensions/import-package":
                 {
                     var kind = ReadRequiredEnum<ExtensionKind>(payload, "kind");
-                    var selectedPath = PickPackageFile(kind);
+                    var selectedPath = await _fileDialogs.PickExtensionPackageFileAsync(ownerHandle, kind, cancellationToken);
                     if (selectedPath is null)
                     {
                         response = new { type, requestId, ok = false, cancelled = true };
@@ -407,21 +411,4 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         => Directory.Exists(installPath)
             ? Directory.EnumerateFiles(installPath, "*", SearchOption.AllDirectories).Count()
             : 0;
-
-    private static string? PickPackageFile(ExtensionKind kind)
-    {
-        var dialog = new OpenFileDialog
-        {
-            AddExtension = true,
-            CheckFileExists = true,
-            CheckPathExists = true,
-            Multiselect = false,
-            Title = kind == ExtensionKind.Skill ? "导入技能" : "导入插件",
-            Filter = kind == ExtensionKind.Skill
-                ? "技能包 (*.zip;*.selfclaw-skill;SKILL.md)|*.zip;*.selfclaw-skill;SKILL.md|所有文件 (*.*)|*.*"
-                : "插件包 (*.zip;*.selfclaw-plugin)|*.zip;*.selfclaw-plugin|所有文件 (*.*)|*.*"
-        };
-
-        return dialog.ShowDialog() == true ? dialog.FileName : null;
-    }
 }

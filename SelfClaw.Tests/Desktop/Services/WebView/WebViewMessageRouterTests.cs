@@ -1,8 +1,10 @@
+using SelfClaw.Application.Attachments;
+using SelfClaw.Application.Settings;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using System.Reflection;
@@ -17,7 +19,6 @@ using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Attachments;
-using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
@@ -630,11 +631,10 @@ public sealed class WebViewMessageRouterTests
                 _transcriptDelivery,
                 uiDispatcher,
                 timerFactory);
+            var fileDialogs = new FakeFileDialogService();
             var attachmentBridge = new AttachmentBridge(
-                new AttachmentStore(storagePaths),
-                new NoOpImageFilePicker(),
+                new AttachmentAppService(new AttachmentStore(storagePaths), fileDialogs, storagePaths),
                 HostChannel,
-                storagePaths,
                 uiDispatcher);
             var turns = new RecordingConversationTurnRepository(ConversationRepository);
             var inputs = new EmptyConversationInputRepository();
@@ -672,7 +672,10 @@ public sealed class WebViewMessageRouterTests
                 Unused<IExtensionSettingsService>(),
                 Unused<IExtensionPackageRepository>(),
                 agentDefinitions,
-                ExtensionStateChangeNotifier, HostChannel, uiDispatcher);
+                ExtensionStateChangeNotifier,
+                fileDialogs,
+                HostChannel,
+                uiDispatcher);
             _terminalHostController = new TerminalHostController(
                 Unused<ITerminalSessionFactory>(),
                 HostChannel,
@@ -699,13 +702,13 @@ public sealed class WebViewMessageRouterTests
                     uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceToolsSettingsBridge>.Instance),
                 new SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge(
-                    new SelfClaw.Desktop.Services.Network.NetworkProxySettingsService(settingsStore),
+                    new NetworkProxySettingsService(settingsStore),
                     HostChannel,
                     uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge>.Instance),
                 new WorkspaceSelectionBridge(
                     viewModel,
-                    Unused<IWorkspaceFolderPicker>(),
+                    Unused<IFileDialogService>(),
                     Unused<IWorkspaceToolService>()),
                 _terminalHostController,
                 viewModel,
@@ -761,11 +764,6 @@ public sealed class WebViewMessageRouterTests
         protected override object? Invoke(MethodInfo? targetMethod, object?[]? arguments)
             => throw new InvalidOperationException(
                 $"Unexpected call to test dependency '{targetMethod?.DeclaringType?.Name}.{targetMethod?.Name}'.");
-    }
-
-    private sealed class NoOpImageFilePicker : IImageFilePicker
-    {
-        public IReadOnlyList<string> Pick(nint ownerHandle, string initialDirectory) => [];
     }
 
     private sealed class RouterAiProviderSettingsService : IAiProviderSettingsService, IAiModelCatalog

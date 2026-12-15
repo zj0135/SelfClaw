@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Workspace;
 
 namespace SelfClaw.Desktop.Services.Runtime;
 

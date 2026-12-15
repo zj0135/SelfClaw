@@ -1,20 +1,28 @@
-using SelfClaw.Desktop.Services.Workspace.Models;
-using System.IO;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 
-namespace SelfClaw.Desktop.Services.Workspace;
+namespace SelfClaw.Application.Workspace;
 
-internal sealed class ConversationWorkspaceService
+public sealed class ConversationWorkspaceService
 {
+    // 探测一个仓库根是 8 次 git.exe 启动（本机每次约 100ms，几乎全是进程启动开销）。
+    // 串行执行等于把根数直接乘进延迟：三个仓库根就是三秒。各根的探测互不依赖，
+    // 并发跑只受 git 进程数约束，所以这里并发、并给它一个小上界，
+    // 免得一次刷新把机器塞满 git.exe（每个根内部本身也已经并行）。
+    private const int MaxConcurrentProbes = 3;
+
     private readonly IWorkspaceRootRepository _roots;
     private readonly IGitWorkspaceManager? _manager;
     private readonly IGitWorkspaceQuery? _query;
     private readonly IGitWorkspaceStore? _store;
 
-    public ConversationWorkspaceService(IWorkspaceRootRepository roots, IGitWorkspaceManager? manager = null,
-        IGitWorkspaceQuery? query = null, IGitWorkspaceStore? store = null)
+    public ConversationWorkspaceService(
+        IWorkspaceRootRepository roots,
+        IGitWorkspaceManager? manager = null,
+        IGitWorkspaceQuery? query = null,
+        IGitWorkspaceStore? store = null)
     {
+        ArgumentNullException.ThrowIfNull(roots);
         _roots = roots;
         _manager = manager;
         _query = query;
@@ -23,12 +31,6 @@ internal sealed class ConversationWorkspaceService
 
     public Task<IReadOnlyList<WorkspaceRoot>> ListRootsAsync(CancellationToken cancellationToken = default)
         => _roots.ListWorkspaceRootsAsync(cancellationToken);
-
-    // 探测一个仓库根是 8 次 git.exe 启动（本机每次约 100ms，几乎全是进程启动开销）。
-    // 串行执行等于把根数直接乘进延迟：三个仓库根就是三秒。各根的探测互不依赖，
-    // 并发跑只受 git 进程数约束，所以这里并发、并给它一个小上界，
-    // 免得一次刷新把机器塞满 git.exe（每个根内部本身也已经并行）。
-    private const int MaxConcurrentProbes = 3;
 
     public async Task<IReadOnlyList<WorkspaceRoot>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -70,8 +72,13 @@ internal sealed class ConversationWorkspaceService
             string.IsNullOrWhiteSpace(name) ? path : name, path, now, now), cancellationToken).ConfigureAwait(false);
     }
 
-    public async Task<PreparedConversationWorkspace> PrepareAsync(Guid conversationId, ConversationRecord? conversation,
-        WorkspaceRoot? root, GitWorkspaceMode mode, string prompt, CancellationToken cancellationToken = default)
+    public async Task<PreparedConversationWorkspace> PrepareAsync(
+        Guid conversationId,
+        ConversationRecord? conversation,
+        WorkspaceRoot? root,
+        GitWorkspaceMode mode,
+        string prompt,
+        CancellationToken cancellationToken = default)
     {
         if (conversationId == Guid.Empty || (conversation is not null && conversation.Id != conversationId))
             throw new ArgumentException("Workspace preparation requires the reserved conversation id.", nameof(conversationId));

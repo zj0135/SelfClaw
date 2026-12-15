@@ -160,6 +160,23 @@ public sealed class ExtensionSettingsBridgeTests : IDisposable
         await action.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Fact]
+    public async Task ImportPackage_uses_file_dialog_service_and_returns_cancelled_when_none_selected()
+    {
+        var dialogs = new FakeFileDialogService();
+        var bridge = CreateBridge(new RecordingExtensionSettingsService(), fileDialogs: dialogs);
+        using var document = JsonDocument.Parse("""{"requestId":"import-1","kind":"skill"}""");
+
+        var response = await bridge.TryHandleAsync("extensions/import-package", document.RootElement, ownerHandle: 99);
+
+        var json = SerializeResponse(response);
+        json.GetProperty("ok").GetBoolean().Should().BeFalse();
+        json.GetProperty("cancelled").GetBoolean().Should().BeTrue();
+        dialogs.ExtensionPackageCalls.Should().Be(1);
+        dialogs.LastOwnerHandle.Should().Be(99);
+        dialogs.LastExtensionKind.Should().Be(ExtensionKind.Skill);
+    }
+
     public void Dispose()
     {
         if (!Directory.Exists(_rootPath))
@@ -179,7 +196,8 @@ public sealed class ExtensionSettingsBridgeTests : IDisposable
     private ExtensionSettingsBridge CreateBridge(
         IExtensionSettingsService settingsService,
         DesktopAgentDefinitionService? agentDefinitionService = null,
-        IExtensionStateChangeNotifier? stateChangeNotifier = null)
+        IExtensionStateChangeNotifier? stateChangeNotifier = null,
+        IFileDialogService? fileDialogs = null)
     {
         var storagePaths = CreateStoragePaths();
         var repository = new SqliteExtensionRepository(new SqliteDatabase(storagePaths));
@@ -188,6 +206,7 @@ public sealed class ExtensionSettingsBridgeTests : IDisposable
             repository,
             agentDefinitionService ?? CreateAgentService(),
             stateChangeNotifier ?? new ExtensionStateChangeNotifier(),
+            fileDialogs ?? new FakeFileDialogService(),
             new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(), new ImmediateUiDispatcher());
     }
 

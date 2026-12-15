@@ -10,7 +10,6 @@ using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Core.Options;

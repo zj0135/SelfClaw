@@ -1,6 +1,8 @@
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application.Settings;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Services.Activities;
@@ -10,10 +12,10 @@ using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Attachments;
-using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.ConversationInputs;
+using SelfClaw.Desktop.Services.Dialogs;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.ImageGeneration;
@@ -22,7 +24,6 @@ using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Desktop.Services.SystemTray;
 using SelfClaw.Desktop.Services.Terminal;
@@ -52,7 +53,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<SubagentDefinitionCatalog>();
         services.AddSingleton<ISubagentDefinitionCatalog>(services =>
             services.GetRequiredService<SubagentDefinitionCatalog>());
-        services.AddSingleton<DesktopSettingsJsonStore>();
         services.AddSingleton<DesktopToolApprovalHandler>();
         services.AddSingleton<DesktopUserQuestionHandler>();
         services.AddSingleton<AgentActivityCoordinator>();
@@ -104,10 +104,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<ConversationInputBridge>();
         services.AddHostedService(services =>
             services.GetRequiredService<ConversationInputDispatcher>());
-        services.AddSingleton<ConversationWorkspaceService>();
-        services.AddSingleton<AttachmentMaintenanceHost>();
-        services.AddHostedService(services =>
-            services.GetRequiredService<AttachmentMaintenanceHost>());
         services.AddSingleton<ConversationDeletionService>();
         services.AddSingleton<TranscriptProjection>();
         services.AddSingleton<WebViewHostChannel>();
@@ -134,26 +130,12 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<IUiDispatcher>(),
             services.GetRequiredService<IUiTimerFactory>(),
             services.GetRequiredService<ILogger<TerminalHostController>>()));
-        services.AddSingleton<IWorkspaceFolderPicker, WpfWorkspaceFolderPicker>();
-        services.AddSingleton<IImageFilePicker, WpfImageFilePicker>();
+        services.AddSingleton<IFileDialogService, WpfFileDialogService>();
         services.AddSingleton<AttachmentBridge>();
-        services.AddSingleton<AppearanceSettingsService>();
         services.AddSingleton<AppearanceSettingsBridge>();
-        services.AddSingleton<DirectCompressionSettingsService>();
         services.AddSingleton<DirectCompressionSettingsBridge>();
-        // Infrastructure 先注册了关闭压缩的默认策略；单服务解析取最后一次注册，这条覆盖它。
-        services.AddSingleton<IDirectCompressionPolicySource>(services =>
-            services.GetRequiredService<DirectCompressionSettingsService>());
-        services.AddSingleton<WorkspaceToolsSettingsService>();
         services.AddSingleton<WorkspaceToolsSettingsBridge>();
-        services.AddSingleton<NetworkProxySettingsService>();
         services.AddSingleton<NetworkProxySettingsBridge>();
-        // 同上：覆盖 Infrastructure 注册的默认出口（本地直连）。
-        services.AddSingleton<INetworkProxySource>(services =>
-            services.GetRequiredService<NetworkProxySettingsService>());
-        // 同上：覆盖 Infrastructure 注册的默认 shell 偏好源（Windows PowerShell）。
-        services.AddSingleton<IWorkspaceShellPreferenceSource>(services =>
-            services.GetRequiredService<WorkspaceToolsSettingsService>());
         services.AddSingleton<AiProviderSettingsBridge>();
         services.AddSingleton<ExtensionSettingsBridge>();
         services.AddSingleton<AgentSettingsService>();

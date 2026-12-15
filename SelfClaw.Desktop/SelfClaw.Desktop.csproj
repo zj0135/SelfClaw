@@ -28,6 +28,7 @@
     <Using Remove="System.Drawing" />
     <Using Remove="System.Windows.Forms" />
     <InternalsVisibleTo Include="SelfClaw.Tests" />
+    <ProjectReference Include="..\SelfClaw.Application\SelfClaw.Application.csproj" />
     <ProjectReference Include="..\SelfClaw.Core\SelfClaw.Core.csproj" />
     <ProjectReference Include="..\SelfClaw.Infrastructure\SelfClaw.Infrastructure.csproj" />
     <ProjectReference Include="..\SelfClaw.Platform.Windows\SelfClaw.Platform.Windows.csproj" />

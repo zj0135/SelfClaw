@@ -5,6 +5,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
 using SelfClaw.Infrastructure.Tools.Workspace;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Workspace;
 
@@ -16,7 +17,7 @@ public sealed class WorkspaceSelectionBridgeTests
         var controller = new FakeWorkspaceSelectionController();
         var bridge = new WorkspaceSelectionBridge(
             controller,
-            new FakeWorkspaceFolderPicker(null),
+            new FakeFileDialogService(),
             new WorkspaceToolService(new(), new(), new()));
         using var request = JsonDocument.Parse("""
             {
@@ -42,17 +43,39 @@ public sealed class WorkspaceSelectionBridgeTests
     public async Task TryHandleAsync_browse_uses_the_folder_picker_adapter()
     {
         var controller = new FakeWorkspaceSelectionController();
-        var picker = new FakeWorkspaceFolderPicker("E:\\work");
-        var bridge = new WorkspaceSelectionBridge(controller, picker, new WorkspaceToolService(new(), new(), new()));
+        var dialogs = new FakeFileDialogService { WorkspaceFolder = "E:\\work" };
+        var bridge = new WorkspaceSelectionBridge(controller, dialogs, new WorkspaceToolService(new(), new(), new()));
         using var request = JsonDocument.Parse("""
             { "type": "browse-workspace-folder", "requestId": "browse-1" }
             """);
 
         await bridge.TryHandleAsync("browse-workspace-folder", request.RootElement, ownerHandle: 42);
 
-        picker.OwnerHandle.Should().Be(42);
+        dialogs.LastOwnerHandle.Should().Be(42);
         controller.SelectedPath.Should().Be("E:\\work");
     }
+
+    [Fact]
+    public Task TryHandleAsync_browse_resumes_on_ui_thread_after_async_dialog_completion()
+        => WpfDispatcherTest.RunAsync(async () =>
+        {
+            var uiThreadId = Environment.CurrentManagedThreadId;
+            int? controllerThreadId = null;
+            var controller = new FakeWorkspaceSelectionController
+            {
+                OnSelectOrAdd = () => controllerThreadId = Environment.CurrentManagedThreadId
+            };
+            var dialogs = new AsyncFolderDialogService("E:\\work");
+            var bridge = new WorkspaceSelectionBridge(controller, dialogs, new WorkspaceToolService(new(), new(), new()));
+            using var request = JsonDocument.Parse("""
+                { "type": "browse-workspace-folder", "requestId": "browse-async" }
+                """);
+
+            await bridge.TryHandleAsync("browse-workspace-folder", request.RootElement, ownerHandle: 42);
+
+            controllerThreadId.Should().Be(uiThreadId);
+            controller.SelectedPath.Should().Be("E:\\work");
+        });
 
     private sealed class FakeWorkspaceSelectionController : IWorkspaceSelectionController
     {
@@ -63,6 +86,8 @@ public sealed class WorkspaceSelectionBridgeTests
         public IReadOnlyList<WorkspaceRoot> WorkspaceRoots => _workspaceRoots;
 
         public string? SelectedPath { get; private set; }
+
+        public Action? OnSelectOrAdd { get; init; }
 
         public Task ReloadWorkspaceSelectionAsync() => Task.CompletedTask;
 
@@ -75,6 +100,7 @@ public sealed class WorkspaceSelectionBridgeTests
 
         public Task<WorkspaceRoot> SelectOrAddWorkspaceRootAsync(string rootPath)
         {
+            OnSelectOrAdd?.Invoke();
             SelectedPath = rootPath;
             var now = DateTimeOffset.UtcNow;
             var root = new WorkspaceRoot(Guid.NewGuid(), "Workspace", rootPath, now, now);
@@ -152,7 +178,7 @@ public sealed class WorkspaceSelectionBridgeTests
     private static WorkspaceSelectionBridge CreateBridge(
         FakeWorkspaceSelectionController controller,
         IGitWorkspaceQuery query)
-        => new(controller, new FakeWorkspaceFolderPicker(null), new WorkspaceToolService(new(), new(), new()), query);
+        => new(controller, new FakeFileDialogService(), new WorkspaceToolService(new(), new(), new()), query);
 
     private static async Task ReadSelectionAsync(WorkspaceSelectionBridge bridge)
     {
@@ -192,15 +218,26 @@ public sealed class WorkspaceSelectionBridgeTests
         }
     }
 
-    private sealed class FakeWorkspaceFolderPicker(string? selectedPath) : IWorkspaceFolderPicker
+    private sealed class AsyncFolderDialogService(string? selectedPath) : IFileDialogService
     {
-        public nint OwnerHandle { get; private set; }
+        public Task<string?> PickWorkspaceFolderAsync(
+            nint ownerHandle,
+            string? initialDirectory = null,
+            CancellationToken cancellationToken = default)
+            => Task.Run(() => selectedPath, cancellationToken);
 
-        public string? PickFolder(nint ownerHandle, string initialDirectory)
-        {
-            OwnerHandle = ownerHandle;
-            return selectedPath;
-        }
+        public Task<IReadOnlyList<string>> PickImageFilesAsync(
+            nint ownerHandle,
+            string? initialDirectory = null,
+            bool allowMultiple = true,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public Task<string?> PickExtensionPackageFileAsync(
+            nint ownerHandle,
+            ExtensionKind kind,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
     }
 
     /// <summary>
@@ -228,7 +265,7 @@ public sealed class WorkspaceSelectionBridgeTests
             _root = new WorkspaceRoot(Guid.NewGuid(), "SelfClaw", _rootPath, now, now);
             _bridge = new WorkspaceSelectionBridge(
                 new SingleRootController(_root),
-                new FakeWorkspaceFolderPicker(null),
+                new FakeFileDialogService(),
                 new WorkspaceToolService(new(), new(), new()));
         }
 

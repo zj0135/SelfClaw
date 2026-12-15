@@ -1,7 +1,7 @@
 using FluentAssertions;
+using SelfClaw.Application.Settings;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Settings;
-using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Core.Options;
 using SelfClaw.Platform.Windows.Processes;
 

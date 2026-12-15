@@ -10,10 +10,10 @@ using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Questions;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Core.Options;
 

@@ -1,17 +1,16 @@
-using System.IO;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
 
-namespace SelfClaw.Desktop.Services.Attachments;
+namespace SelfClaw.Application.Attachments;
 
 /// <summary>
 /// Reclaims attachment directories whose conversation no longer exists. Runs once per start; the
-/// per-input cleanup on cancel/discard is owned by the attachment bridge, not here.
+/// per-input cleanup on cancel/discard is owned by <see cref="AttachmentAppService"/>, not here.
 /// </summary>
-internal sealed class AttachmentMaintenanceHost : BackgroundService
+public sealed class AttachmentMaintenanceHost : BackgroundService
 {
     private static readonly TimeSpan StaleAfter = TimeSpan.FromHours(24);
 
@@ -24,6 +23,9 @@ internal sealed class AttachmentMaintenanceHost : BackgroundService
         IConversationRepository conversations,
         ILogger<AttachmentMaintenanceHost> logger)
     {
+        ArgumentNullException.ThrowIfNull(storagePaths);
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(logger);
         _storagePaths = storagePaths;
         _conversations = conversations;
         _logger = logger;
@@ -35,7 +37,7 @@ internal sealed class AttachmentMaintenanceHost : BackgroundService
         {
             await RunOnceAsync(stoppingToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             throw;
         }

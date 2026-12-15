@@ -1,8 +1,9 @@
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfClaw.Application.Settings;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;

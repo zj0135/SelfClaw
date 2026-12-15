@@ -9,18 +9,18 @@ namespace SelfClaw.Desktop.Services.Workspace;
 internal sealed class WorkspaceSelectionBridge
 {
     private readonly IWorkspaceSelectionController _selectionController;
-    private readonly IWorkspaceFolderPicker _folderPicker;
+    private readonly IFileDialogService _fileDialogs;
     private readonly IWorkspaceToolService _workspaceToolService;
     private readonly IGitWorkspaceQuery? _gitWorkspaceQuery;
 
     public WorkspaceSelectionBridge(
         IWorkspaceSelectionController selectionController,
-        IWorkspaceFolderPicker folderPicker,
+        IFileDialogService fileDialogs,
         IWorkspaceToolService workspaceToolService,
         IGitWorkspaceQuery? gitWorkspaceQuery = null)
     {
         _selectionController = selectionController;
-        _folderPicker = folderPicker;
+        _fileDialogs = fileDialogs;
         _workspaceToolService = workspaceToolService;
         _gitWorkspaceQuery = gitWorkspaceQuery;
     }
@@ -57,7 +57,10 @@ internal sealed class WorkspaceSelectionBridge
                     break;
                 case "browse-workspace-folder":
                 {
-                    var selectedPath = _folderPicker.PickFolder(ownerHandle, ResolveInitialPickerDirectory());
+                    var selectedPath = await _fileDialogs.PickWorkspaceFolderAsync(
+                        ownerHandle,
+                        ResolveInitialPickerDirectory(),
+                        cancellationToken);
                     if (string.IsNullOrWhiteSpace(selectedPath))
                     {
                         return await BuildStateResponseAsync(

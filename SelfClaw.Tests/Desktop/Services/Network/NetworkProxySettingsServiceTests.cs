@@ -1,7 +1,6 @@
 using FluentAssertions;
+using SelfClaw.Application.Settings;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Network;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Core.Options;
 
 namespace SelfClaw.Tests.Desktop.Services.Network;

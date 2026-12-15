@@ -1,5 +1,5 @@
 using System.Text.Json;
-using SelfClaw.Desktop.Services.Appearance.Models;
+using SelfClaw.Application.Settings;
 
 namespace SelfClaw.Desktop.Services.Appearance;
 

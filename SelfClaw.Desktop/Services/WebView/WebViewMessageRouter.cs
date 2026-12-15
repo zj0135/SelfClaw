@@ -310,7 +310,7 @@ internal sealed class WebViewMessageRouter : IDisposable
             case var name when name.StartsWith("agents/", StringComparison.Ordinal):
                 response = await _agentSettingsBridge.TryHandleAsync(type, payload, cancellationToken); break;
             case var name when name.StartsWith("extensions/", StringComparison.Ordinal):
-                response = await _extensionSettingsBridge.TryHandleAsync(type, payload, _viewModel.SelectedAgentId, cancellationToken); break;
+                response = await _extensionSettingsBridge.TryHandleAsync(type, payload, _viewModel.SelectedAgentId, ownerHandle, cancellationToken); break;
             case "get-git-state":
             case var name when name.StartsWith("git-", StringComparison.Ordinal):
                 response = _gitWorkspaceBridge is null ? null : await _gitWorkspaceBridge.TryHandleAsync(type, payload, cancellationToken); break;

@@ -1,14 +1,14 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfClaw.Application.Attachments;
+using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.Services.Attachments;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Transcript.Abstractions;
-using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Infrastructure.Attachments;
 using SelfClaw.Tests.TestDoubles;
 

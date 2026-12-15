@@ -1,11 +1,11 @@
 using System.Text.Json;
 using FluentAssertions;
+using SelfClaw.Application.Attachments;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Attachments;
-using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Attachments;
@@ -22,7 +22,7 @@ public sealed class AttachmentBridgeTests : IDisposable
     private readonly StoragePaths _storagePaths;
     private readonly string _attachmentsRoot;
     private readonly AttachmentStore _store;
-    private readonly FakeImageFilePicker _picker;
+    private readonly FakeFileDialogService _fileDialogs;
     private readonly WebViewHostChannel _channel = new();
     private readonly List<string> _postedJson = [];
 
@@ -36,7 +36,7 @@ public sealed class AttachmentBridgeTests : IDisposable
             Path.Combine(_rootPath, "secrets"));
         _attachmentsRoot = AttachmentPathRules.ResolveRoot(_rootPath);
         _store = new AttachmentStore(_storagePaths);
-        _picker = new FakeImageFilePicker();
+        _fileDialogs = new FakeFileDialogService();
         _channel.Attach(_postedJson.Add);
     }
 
@@ -56,7 +56,7 @@ public sealed class AttachmentBridgeTests : IDisposable
         response.GetProperty("operation").GetString().Should().Be("pick");
         response.GetProperty("ok").GetBoolean().Should().BeTrue();
         response.GetProperty("attachments").GetArrayLength().Should().Be(0);
-        _picker.Calls.Should().Be(1);
+        _fileDialogs.ImageFileCalls.Should().Be(1);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class AttachmentBridgeTests : IDisposable
     {
         var bridge = CreateBridge();
         var conversationId = Guid.NewGuid();
-        _picker.Files = [CreateSourceFile("screen.png", PngBytes), CreateSourceFile("photo.jpeg", JpegBytes)];
+        _fileDialogs.ImageFiles = [CreateSourceFile("screen.png", PngBytes), CreateSourceFile("photo.jpeg", JpegBytes)];
 
         await HandleAsync(bridge, "attachments/pick", new
         {
@@ -73,7 +73,7 @@ public sealed class AttachmentBridgeTests : IDisposable
             conversationId = conversationId.ToString("D")
         });
 
-        ((int)_picker.OwnerHandle).Should().Be(42);
+        ((int)_fileDialogs.LastOwnerHandle).Should().Be(42);
         var attachments = Response("pick-2").GetProperty("attachments").EnumerateArray().ToArray();
         attachments.Should().HaveCount(2);
         attachments[0].GetProperty("fileName").GetString().Should().Be("screen.png");
@@ -96,7 +96,7 @@ public sealed class AttachmentBridgeTests : IDisposable
     public async Task Pick_keeps_only_the_first_file_when_multiple_is_false()
     {
         var bridge = CreateBridge();
-        _picker.Files = [CreateSourceFile("a.png", PngBytes), CreateSourceFile("b.png", PngBytes)];
+        _fileDialogs.ImageFiles = [CreateSourceFile("a.png", PngBytes), CreateSourceFile("b.png", PngBytes)];
 
         await HandleAsync(bridge, "attachments/pick", new
         {
@@ -107,6 +107,7 @@ public sealed class AttachmentBridgeTests : IDisposable
         });
 
         Response("pick-3").GetProperty("attachments").GetArrayLength().Should().Be(1);
+        _fileDialogs.LastAllowMultiple.Should().BeFalse();
     }
 
     [Fact]
@@ -123,7 +124,7 @@ public sealed class AttachmentBridgeTests : IDisposable
         var response = Response("pick-4");
         response.GetProperty("ok").GetBoolean().Should().BeFalse();
         response.GetProperty("error").GetString().Should().NotBeNullOrEmpty();
-        _picker.Calls.Should().Be(0);
+        _fileDialogs.ImageFileCalls.Should().Be(0);
     }
 
     [Fact]
@@ -207,7 +208,7 @@ public sealed class AttachmentBridgeTests : IDisposable
     {
         var bridge = CreateBridge();
         var conversationId = Guid.NewGuid();
-        _picker.Files = [CreateSourceFile("discard.png", PngBytes)];
+        _fileDialogs.ImageFiles = [CreateSourceFile("discard.png", PngBytes)];
         await HandleAsync(bridge, "attachments/pick", new
         {
             type = "attachments/pick",
@@ -283,7 +284,7 @@ public sealed class AttachmentBridgeTests : IDisposable
     }
 
     private AttachmentBridge CreateBridge()
-        => new(_store, _picker, _channel, _storagePaths, new ImmediateUiDispatcher());
+        => new(new AttachmentAppService(_store, _fileDialogs, _storagePaths), _channel, new ImmediateUiDispatcher());
 
     private static Task HandleAsync(AttachmentBridge bridge, string type, object payload)
         => bridge.HandleAsync(type, JsonSerializer.SerializeToElement(payload), ownerHandle: 42, CancellationToken.None);
@@ -300,21 +301,5 @@ public sealed class AttachmentBridgeTests : IDisposable
         var path = Path.Combine(_rootPath, fileName);
         File.WriteAllBytes(path, bytes);
         return path;
-    }
-
-    private sealed class FakeImageFilePicker : IImageFilePicker
-    {
-        public List<string> Files { get; set; } = [];
-
-        public int Calls { get; private set; }
-
-        public nint OwnerHandle { get; private set; }
-
-        public IReadOnlyList<string> Pick(nint ownerHandle, string initialDirectory)
-        {
-            Calls++;
-            OwnerHandle = ownerHandle;
-            return Files;
-        }
     }
 }

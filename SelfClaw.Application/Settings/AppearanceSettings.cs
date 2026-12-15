@@ -1,4 +1,4 @@
-namespace SelfClaw.Desktop.Services.Appearance.Models;
+namespace SelfClaw.Application.Settings;
 
 /// <summary>
 /// 外观偏好。字段与前端 useAppearance 的 state 一一对应，序列化为 camelCase 后
@@ -22,5 +22,4 @@ public sealed record AppearanceSettings(
     string CodeInk = "")
 {
     public static AppearanceSettings Default { get; } = new();
-
 }

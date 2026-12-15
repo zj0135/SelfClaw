@@ -1,7 +1,7 @@
 using System.Text.Json;
+using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Settings;
 
 namespace SelfClaw.Desktop.Services.Automation;
 

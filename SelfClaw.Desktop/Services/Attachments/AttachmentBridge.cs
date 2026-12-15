@@ -1,57 +1,38 @@
-using System.IO;
 using System.Text.Json;
+using SelfClaw.Application.Attachments;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Core.Options;
-using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.Services.Attachments.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Attachments;
 
 /// <summary>
-/// Maps <c>attachments/*</c> onto the host attachment store. The renderer never handles a filesystem
-/// path: it picks through the host dialog or sends bytes, and gets back a reference plus a preview URL
-/// that follows the transcript's own URL rule.
+/// Thin WebView protocol proxy mapping <c>attachments/*</c> messages onto
+/// <see cref="AttachmentAppService"/> and translating stored records into preview URLs.
 /// </summary>
 internal sealed class AttachmentBridge
 {
     private const string ResultType = "attachments/result";
     private const string OperationPrefix = "attachments/";
-    // Base64 spends four characters per three bytes; the ceiling is checked before decoding so an
-    // oversized paste is refused before its decoded buffer is allocated.
-    private const int MaximumBase64Length = (AttachmentPathRules.MaximumByteLength + 2) / 3 * 4;
 
-    private readonly IAttachmentStore _attachments;
-    private readonly IImageFilePicker _picker;
+    private readonly AttachmentAppService _attachmentService;
     private readonly WebViewHostChannel _channel;
-    private readonly string _attachmentsRoot;
     private readonly IUiDispatcher _dispatcher;
 
     public AttachmentBridge(
-        IAttachmentStore attachments,
-        IImageFilePicker picker,
+        AttachmentAppService attachmentService,
         WebViewHostChannel channel,
-        StoragePaths storagePaths,
         IUiDispatcher dispatcher)
     {
-        ArgumentNullException.ThrowIfNull(attachments);
-        ArgumentNullException.ThrowIfNull(picker);
+        ArgumentNullException.ThrowIfNull(attachmentService);
         ArgumentNullException.ThrowIfNull(channel);
-        ArgumentNullException.ThrowIfNull(storagePaths);
         ArgumentNullException.ThrowIfNull(dispatcher);
-        _attachments = attachments;
-        _picker = picker;
+        _attachmentService = attachmentService;
         _channel = channel;
-        _attachmentsRoot = AttachmentPathRules.ResolveRoot(storagePaths.AppDataDirectory);
         _dispatcher = dispatcher;
     }
 
-    /// <summary>
-    /// The root the store writes under, already resolved once: the router validates queued references
-    /// against it instead of resolving a second copy of the layout.
-    /// </summary>
-    internal string AttachmentsRoot => _attachmentsRoot;
+    internal string AttachmentsRoot => _attachmentService.AttachmentsRoot;
 
     internal async Task HandleAsync(
         string type,
@@ -69,13 +50,37 @@ internal sealed class AttachmentBridge
             switch (operation)
             {
                 case "pick":
-                    attachments = await PickAsync(payload, ownerHandle, cancellationToken).ConfigureAwait(false);
+                {
+                    var records = await _attachmentService
+                        .PickAndIngestAsync(
+                            ReadGuid(payload, "conversationId"),
+                            ownerHandle,
+                            ReadBoolean(payload, "multiple", fallback: true),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    attachments = records.Select(ToResponse).ToArray();
                     break;
+                }
                 case "ingest-bytes":
-                    attachments = [await IngestBytesAsync(payload, cancellationToken).ConfigureAwait(false)];
+                {
+                    var record = await _attachmentService
+                        .IngestBase64Async(
+                            ReadGuid(payload, "conversationId"),
+                            ReadOptionalString(payload, "fileName") ?? string.Empty,
+                            ReadOptionalString(payload, "mediaType") ?? string.Empty,
+                            ReadOptionalString(payload, "dataBase64"),
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    attachments = [ToResponse(record)];
                     break;
+                }
                 case "discard":
-                    await DiscardAsync(payload, cancellationToken).ConfigureAwait(false);
+                    await _attachmentService
+                        .DiscardAsync(
+                            ReadGuid(payload, "conversationId"),
+                            ReadGuid(payload, "attachmentId"),
+                            cancellationToken)
+                        .ConfigureAwait(false);
                     attachments = [];
                     break;
                 default:
@@ -84,7 +89,7 @@ internal sealed class AttachmentBridge
 
             await ReplyAsync(new { type = ResultType, requestId, operation, ok = true, attachments }).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -95,93 +100,9 @@ internal sealed class AttachmentBridge
         }
     }
 
-    private async Task<IReadOnlyList<object>> PickAsync(
-        JsonElement payload,
-        nint ownerHandle,
-        CancellationToken cancellationToken)
-    {
-        var conversationId = ReadGuid(payload, "conversationId");
-        var paths = _picker.Pick(ownerHandle, ResolvePickerDirectory());
-        if (!ReadBoolean(payload, "multiple", fallback: true) && paths.Count > 1)
-        {
-            paths = [paths[0]];
-        }
-
-        var attachments = new List<object>(paths.Count);
-        foreach (var path in paths)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            attachments.Add(await IngestFileAsync(conversationId, path, cancellationToken).ConfigureAwait(false));
-        }
-
-        return attachments;
-    }
-
-    private async Task<object> IngestFileAsync(Guid conversationId, string path, CancellationToken cancellationToken)
-    {
-        var fileName = Path.GetFileName(path);
-        var mediaType = ResolveMediaType(fileName);
-        try
-        {
-            await using var content = File.OpenRead(path);
-            var record = await _attachments
-                .IngestAsync(conversationId, content, fileName, mediaType, cancellationToken)
-                .ConfigureAwait(false);
-            return ToResponse(record);
-        }
-        catch (ArgumentException exception)
-        {
-            // Store-side rejections (whitelist, magic bytes, size) share one readable line; the user only
-            // needs to know the file was not added.
-            throw new ArgumentException($"无法添加图片「{fileName}」：格式不受支持或超过 10 MB 上限。", exception);
-        }
-    }
-
-    private async Task<object> IngestBytesAsync(JsonElement payload, CancellationToken cancellationToken)
-    {
-        var conversationId = ReadGuid(payload, "conversationId");
-        var fileName = ReadRequiredString(payload, "fileName", 260);
-        var mediaType = ReadRequiredString(payload, "mediaType", 64);
-        var dataBase64 = ReadOptionalString(payload, "dataBase64")
-            ?? throw new ArgumentException("缺少图片数据，请重新添加。");
-        if (dataBase64.Length > MaximumBase64Length)
-        {
-            throw new ArgumentException($"单张图片不能超过 {AttachmentPathRules.MaximumByteLength / (1024 * 1024)} MB。");
-        }
-
-        byte[] bytes;
-        try
-        {
-            bytes = Convert.FromBase64String(dataBase64);
-        }
-        catch (FormatException exception)
-        {
-            throw new ArgumentException("图片数据无效，请重新添加。", exception);
-        }
-
-        try
-        {
-            using var content = new MemoryStream(bytes);
-            var record = await _attachments
-                .IngestAsync(conversationId, content, fileName, mediaType, cancellationToken)
-                .ConfigureAwait(false);
-            return ToResponse(record);
-        }
-        catch (ArgumentException exception)
-        {
-            throw new ArgumentException($"无法添加图片「{fileName}」：格式不受支持或超过 10 MB 上限。", exception);
-        }
-    }
-
-    private Task DiscardAsync(JsonElement payload, CancellationToken cancellationToken)
-        => _attachments.DeleteAsync(
-            ReadGuid(payload, "conversationId"),
-            ReadGuid(payload, "attachmentId"),
-            cancellationToken);
-
     private object ToResponse(MessageAttachmentRecord record)
     {
-        WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentsRoot, record.StoragePath, out var previewUrl);
+        WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentService.AttachmentsRoot, record.StoragePath, out var previewUrl);
         return new
         {
             attachmentId = record.Id.ToString("D"),
@@ -203,19 +124,6 @@ internal sealed class AttachmentBridge
         return _dispatcher.InvokeAsync(() => _channel.PostResponse(response));
     }
 
-    private static string ResolveMediaType(string fileName)
-        => AttachmentPathRules.TryResolveMediaType(fileName, out var mediaType)
-            ? mediaType
-            : throw new ArgumentException("图片格式不受支持：只能添加 PNG、JPEG、WebP 或 GIF 图片。");
-
-    private static string ResolvePickerDirectory()
-    {
-        var pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
-        return !string.IsNullOrWhiteSpace(pictures) && Directory.Exists(pictures)
-            ? pictures
-            : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-    }
-
     private static string? ReadOptionalString(JsonElement payload, string propertyName)
     {
         if (!payload.TryGetProperty(propertyName, out var element) || element.ValueKind != JsonValueKind.String)
@@ -225,15 +133,6 @@ internal sealed class AttachmentBridge
 
         var value = element.GetString();
         return string.IsNullOrWhiteSpace(value) ? null : value;
-    }
-
-    private static string ReadRequiredString(JsonElement payload, string propertyName, int maximumLength)
-    {
-        var value = ReadOptionalString(payload, propertyName)
-            ?? throw new ArgumentException($"缺少 {propertyName}。");
-        return value.Length <= maximumLength
-            ? value
-            : throw new ArgumentException($"{propertyName} 过长。");
     }
 
     private static Guid ReadGuid(JsonElement payload, string propertyName)

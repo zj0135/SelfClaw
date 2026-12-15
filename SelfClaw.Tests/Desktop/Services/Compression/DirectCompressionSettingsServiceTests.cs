@@ -1,9 +1,8 @@
 using FluentAssertions;
+using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Compression;
-using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
