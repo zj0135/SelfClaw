@@ -10,8 +10,6 @@ using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Core.Options;
-using TickerQ.DependencyInjection;
-using TickerQ.Utilities.Enums;
 
 namespace SelfClaw.Tests.Desktop.Services.Automation;
 
@@ -44,7 +42,7 @@ public sealed class AutomationTickerQIntegrationTests : IDisposable
         builder.Services.AddSingleton<IAutomationRunExecutor, CompletingExecutor>();
         builder.Services.AddSingleton<IAutomationRunNotifier, NoopRunNotifier>();
         var host = builder.Build();
-        host.UseTickerQ(TickerQStartMode.Immediate);
+        host.UseSelfClawAutomationScheduling();
         await host.StartAsync();
         try
         {

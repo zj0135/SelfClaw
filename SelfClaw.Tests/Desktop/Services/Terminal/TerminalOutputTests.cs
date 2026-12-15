@@ -1,6 +1,7 @@
 using System.Text;
 using FluentAssertions;
 using SelfClaw.Desktop.Services.Terminal;
+using SelfClaw.Platform.Windows.Terminal;
 
 namespace SelfClaw.Tests.Desktop.Services.Terminal;
 

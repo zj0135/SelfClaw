@@ -30,7 +30,7 @@ public sealed class AutomationSchedulerHostTests : IDisposable
             CreateRun(task.Id, AutomationRunTrigger.Scheduled, AutomationRunStatus.Running, now.AddMinutes(-5)),
             skipWhenTaskActive: false);
 
-        await harness.Host.HandleTickerAsync(new AutomationTickerPayload(task.Id, null), now, CancellationToken.None);
+        await harness.Host.HandleTickerAsync(task.Id, now, CancellationToken.None);
 
         harness.FakeExecutor.ExecutedRuns.Should().BeEmpty();
         harness.RunNotifier.Runs.Should().BeEmpty();
@@ -82,7 +82,7 @@ public sealed class AutomationSchedulerHostTests : IDisposable
         await harness.TaskStore.SaveAsync(task);
 
         await harness.Host.StartSchedulingAsync(CancellationToken.None);
-        await harness.Host.HandleTickerAsync(new AutomationTickerPayload(task.Id, null), now.AddHours(-7), CancellationToken.None);
+        await harness.Host.HandleTickerAsync(task.Id, now.AddHours(-7), CancellationToken.None);
 
         harness.FakeExecutor.ExecutedRuns.Should().BeEmpty();
         var runs = await harness.RunStore.ListAsync(task.Id, 10);
@@ -134,7 +134,7 @@ public sealed class AutomationSchedulerHostTests : IDisposable
         await harness.Host.StartSchedulingAsync(CancellationToken.None);
 
         var ticking = Task.Run(() => harness.Host.HandleTickerAsync(
-            new AutomationTickerPayload(task.Id, null),
+            task.Id,
             new DateTimeOffset(occurrence.UtcDateTime),
             CancellationToken.None));
         await executor.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));

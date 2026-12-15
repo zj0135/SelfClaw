@@ -1,4 +1,3 @@
-using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Tools;
 using System.IO;
 using Microsoft.Extensions.Logging;
@@ -23,7 +22,7 @@ internal sealed class SubagentContinuationExecutor
     private readonly SubagentCompletionBatchSerializer _batchSerializer;
     private readonly ConversationRunCoordinator _runs;
     private readonly ConversationSessionCoordinator _sessions;
-    private readonly DesktopNotificationService _notificationService;
+    private readonly IHostNotificationService _notificationService;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SubagentContinuationExecutor> _logger;
 
@@ -36,7 +35,7 @@ internal sealed class SubagentContinuationExecutor
         SubagentCompletionBatchSerializer batchSerializer,
         ConversationRunCoordinator runs,
         ConversationSessionCoordinator sessions,
-        DesktopNotificationService notificationService,
+        IHostNotificationService notificationService,
         ILogger<SubagentContinuationExecutor> logger)
         : this(
             deliveryStore,
@@ -62,7 +61,7 @@ internal sealed class SubagentContinuationExecutor
         SubagentCompletionBatchSerializer batchSerializer,
         ConversationRunCoordinator runs,
         ConversationSessionCoordinator sessions,
-        DesktopNotificationService notificationService,
+        IHostNotificationService notificationService,
         TimeProvider timeProvider,
         ILogger<SubagentContinuationExecutor> logger)
     {

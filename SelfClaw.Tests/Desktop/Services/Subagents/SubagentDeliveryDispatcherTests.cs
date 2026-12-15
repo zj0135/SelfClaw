@@ -48,7 +48,7 @@ public sealed class SubagentDeliveryDispatcherTests
             targetParent = await context.Conversations.GetConversationAsync(second.ParentConversationId) ?? throw new InvalidOperationException();
             if (outcome == "busy-parent") busy = runs.TryReserve(parent.Id, AgentExecutionMode.Direct, DirectTurnOrigin.Interactive);
         }
-        var notifications = new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance);
+        var notifications = new NullHostNotificationService();
         var runtime = new ControlledSubagentRuntime();
         var executor = new SubagentContinuationExecutor(store, runtime, context.Recorder, context.Approvals,
             new SubagentTaskSnapshotSerializer(), new SubagentCompletionBatchSerializer(), runs, sessions, notifications,

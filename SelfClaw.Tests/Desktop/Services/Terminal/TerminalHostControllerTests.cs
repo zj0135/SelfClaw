@@ -1,7 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Terminal;
-using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Tests.TestDoubles;
 

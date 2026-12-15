@@ -11,9 +11,9 @@ using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.ViewModels;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.Services.Windowing;
 using Microsoft.Extensions.Logging;
 
 namespace SelfClaw.Desktop;
@@ -42,6 +42,8 @@ public sealed partial class MainWindow : Window
     private readonly WebViewMessageRouter _webViewMessageRouter;
     private readonly TerminalHostController _terminalHostController;
     private readonly AppearanceSettingsService _appearanceSettingsService;
+    private readonly INativeWindowEffects _windowEffects;
+    private readonly INativeWindowActivation _windowActivation;
     private readonly ILogger<MainWindow> _logger;
     private Task? _initializationTask;
 
@@ -52,6 +54,8 @@ public sealed partial class MainWindow : Window
         TerminalHostController terminalHostController,
         AppearanceSettingsService appearanceSettingsService,
         StoragePaths storagePaths,
+        INativeWindowEffects windowEffects,
+        INativeWindowActivation windowActivation,
         ILogger<MainWindow> logger)
     {
         InitializeComponent();
@@ -59,6 +63,8 @@ public sealed partial class MainWindow : Window
         _viewModel = viewModel;
         _appearanceSettingsService = appearanceSettingsService;
         _storagePaths = storagePaths;
+        _windowEffects = windowEffects;
+        _windowActivation = windowActivation;
         _logger = logger;
         _webViewHostChannel = webViewHostChannel;
         _webViewMessageRouter = webViewMessageRouter;
@@ -96,6 +102,15 @@ public sealed partial class MainWindow : Window
 
     internal Task InitializeAsync() => _initializationTask ??= InitializeCoreAsync();
 
+    internal void RestoreAndBringToFront()
+    {
+        if (!IsVisible) Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        Focus();
+        _windowActivation.BringToFront(new WindowInteropHelper(this).Handle);
+    }
+
     private async Task InitializeCoreAsync()
     {
         await EnsureTranscriptHostAsync();
@@ -125,10 +140,11 @@ public sealed partial class MainWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        WindowDwmAttributes.TryApplyRoundedCorners(this);
+        var handle = new WindowInteropHelper(this).Handle;
+        _windowEffects.TryApplyRoundedCorners(handle);
         // 缓存值来自上一次运行时前端推送的解析结果。WebView 还没加载，这是此刻能拿到的
         // 最好答案；前端起来后会经 ApplyCaptionTheme 命令校正。
-        WindowDwmAttributes.TryApplyCaptionTheme(this, _appearanceSettingsService.CachedIsDark);
+        _windowEffects.TryApplyCaptionTheme(handle, _appearanceSettingsService.CachedIsDark);
 
         if (PresentationSource.FromVisual(this) is HwndSource source)
         {
@@ -408,8 +424,8 @@ public sealed partial class MainWindow : Window
                 await ToggleTerminalToolAsync();
                 break;
             case WebViewHostCommandKind.ApplyCaptionTheme:
-                WindowDwmAttributes.TryApplyCaptionTheme(
-                    this,
+                _windowEffects.TryApplyCaptionTheme(
+                    new WindowInteropHelper(this).Handle,
                     string.Equals(command.Value, "dark", StringComparison.OrdinalIgnoreCase));
                 break;
             default:

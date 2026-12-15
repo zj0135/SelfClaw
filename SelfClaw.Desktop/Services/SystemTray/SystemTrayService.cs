@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Windowing;
 using DrawingBitmap = System.Drawing.Bitmap;
@@ -17,6 +18,7 @@ internal sealed class SystemTrayService : IDisposable
     private readonly ILogger<SystemTrayService> _logger;
     private readonly DesktopConversationActivationService _activation;
     private readonly AppearanceSettingsService _appearanceSettingsService;
+    private readonly INativeWindowEffects _windowEffects;
     private readonly Forms.NotifyIcon? _notifyIcon;
     private TrayMenuWindow? _trayMenuWindow;
     private Window? _mainWindow;
@@ -25,15 +27,18 @@ internal sealed class SystemTrayService : IDisposable
     public SystemTrayService(
         ILogger<SystemTrayService> logger,
         DesktopConversationActivationService activation,
-        AppearanceSettingsService appearanceSettingsService)
+        AppearanceSettingsService appearanceSettingsService,
+        INativeWindowEffects windowEffects)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(activation);
         ArgumentNullException.ThrowIfNull(appearanceSettingsService);
+        ArgumentNullException.ThrowIfNull(windowEffects);
 
         _logger = logger;
         _activation = activation;
         _appearanceSettingsService = appearanceSettingsService;
+        _windowEffects = windowEffects;
 
         try
         {
@@ -94,7 +99,7 @@ internal sealed class SystemTrayService : IDisposable
     {
         void Create()
         {
-            _trayMenuWindow = new TrayMenuWindow();
+            _trayMenuWindow = new TrayMenuWindow(_windowEffects.SupportsRoundedCorners);
             _trayMenuWindow.OpenMainWindowRequested += OnOpenMainWindowAsync;
             _trayMenuWindow.ExitRequested += OnExitRequested;
         }

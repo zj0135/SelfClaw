@@ -24,7 +24,6 @@ using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Terminal;
-using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Workspace;
@@ -680,7 +679,7 @@ public sealed class WebViewMessageRouterTests
                 uiDispatcher,
                 timerFactory);
             _approvalPresenter = new SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter(approvalHandler, _activityCoordinator,
-                new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance), HostChannel, uiDispatcher);
+                new NullHostNotificationService(), HostChannel, uiDispatcher);
             Questions = questionHandler;
             _questionPresenter = new SelfClaw.Desktop.Services.Questions.UserQuestionPresenter(
                 questionHandler, _activityCoordinator, HostChannel, uiDispatcher);
@@ -695,7 +694,7 @@ public sealed class WebViewMessageRouterTests
                     uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<DirectCompressionSettingsBridge>.Instance),
                 new WorkspaceToolsSettingsBridge(
-                    new WorkspaceToolsSettingsService(settingsStore),
+                    new WorkspaceToolsSettingsService(settingsStore, new SelfClaw.Platform.Windows.Processes.WindowsShellExecutableLocator()),
                     HostChannel,
                     uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<WorkspaceToolsSettingsBridge>.Instance),

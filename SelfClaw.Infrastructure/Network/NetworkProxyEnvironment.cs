@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 
 namespace SelfClaw.Infrastructure.Network;
@@ -17,12 +18,15 @@ public static class NetworkProxyEnvironment
     /// Applies the exit to a child process. Only these variables are touched: everything else stays exactly
     /// as the child would have inherited it.
     /// </summary>
-    public static void Apply(NetworkProxySettings settings, ProcessStartInfo startInfo)
+    public static void Apply(
+        NetworkProxySettings settings,
+        ProcessStartInfo startInfo,
+        ISystemProxyReader? systemProxyReader = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(startInfo);
 
-        var entries = Entries(settings);
+        var entries = Entries(settings, systemProxyReader);
         foreach (var entry in entries)
         {
             startInfo.Environment[entry.Key] = entry.Value;
@@ -38,13 +42,17 @@ public static class NetworkProxyEnvironment
         }
     }
 
+    internal static IReadOnlyDictionary<string, string> Entries(
+        NetworkProxySettings settings,
+        ISystemProxyReader? systemProxyReader)
+        => Entries(settings, (systemProxyReader ?? NullSystemProxyReader.Instance).TryReadAddress);
+
     /// <summary>
     /// The variables to set for a child process. Direct mode neutralises an inherited proxy instead of
     /// merely omitting one, because SelfClaw itself may have been started from a shell that exports one.
     /// </summary>
     /// <param name="readSystemAddress">
-    /// Overrides the Windows registry lookup; only tests pass one, so the assertions stay independent of
-    /// the machine they run on.
+    /// Supplies the OS system proxy lookup; defaults to <see cref="NullSystemProxyReader"/> when omitted.
     /// </param>
     internal static IReadOnlyDictionary<string, string> Entries(
         NetworkProxySettings settings,
@@ -62,8 +70,8 @@ public static class NetworkProxyEnvironment
                 return CreateVariables($"http://{proxyUri.Authority}");
             default:
                 // System, and a custom endpoint that is not filled in yet: hand the child the address the
-                // Windows settings point at, or nothing at all when there is none.
-                return (readSystemAddress ?? SystemProxyAddressReader.TryReadAddress)() is { } address
+                // OS proxy settings point at, or nothing at all when there is none.
+                return (readSystemAddress ?? NullSystemProxyReader.Instance.TryReadAddress)() is { } address
                     ? CreateVariables($"http://{address}")
                     : new Dictionary<string, string>(StringComparer.Ordinal);
         }

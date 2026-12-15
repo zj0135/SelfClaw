@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using SelfClaw.Desktop.Services.Windowing;
 using Forms = System.Windows.Forms;
 
 namespace SelfClaw.Desktop.Services.SystemTray;
@@ -16,10 +15,10 @@ internal sealed partial class TrayMenuWindow : Window
     private Brush _exitHoverTextBrush = new SolidColorBrush(Color.FromRgb(0xDC, 0x26, 0x26));
     private Brush _normalTextBrush = new SolidColorBrush(Color.FromRgb(0x1F, 0x29, 0x37));
 
-    public TrayMenuWindow()
+    public TrayMenuWindow(bool supportsRoundedCorners)
     {
         InitializeComponent();
-        ApplyPlatformCorners();
+        ApplyPlatformCorners(supportsRoundedCorners);
     }
 
     public event Func<Task>? OpenMainWindowRequested;
@@ -152,9 +151,9 @@ internal sealed partial class TrayMenuWindow : Window
         ExitRequested?.Invoke();
     }
 
-    private void ApplyPlatformCorners()
+    private void ApplyPlatformCorners(bool supportsRoundedCorners)
     {
-        if (!WindowDwmAttributes.IsWindows11OrGreater)
+        if (!supportsRoundedCorners)
         {
             CardBorder.CornerRadius = new CornerRadius(0);
             OpenWindowBtn.CornerRadius = new CornerRadius(0);

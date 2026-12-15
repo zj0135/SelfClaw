@@ -3,6 +3,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Core.Options;
+using SelfClaw.Platform.Windows.Processes;
 
 namespace SelfClaw.Tests.Desktop.Services.Tools;
 
@@ -85,6 +86,8 @@ public sealed class WorkspaceToolsSettingsServiceTests : IDisposable
     }
 
     private WorkspaceToolsSettingsService CreateService()
-        => new(new DesktopSettingsJsonStore(
-            StoragePathDefaults.Create(_root, Path.Combine(_root, "test.db"), Path.Combine(_root, "secrets"))));
+        => new(
+            new DesktopSettingsJsonStore(
+                StoragePathDefaults.Create(_root, Path.Combine(_root, "test.db"), Path.Combine(_root, "secrets"))),
+            new WindowsShellExecutableLocator());
 }

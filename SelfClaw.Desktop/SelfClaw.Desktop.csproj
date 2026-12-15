@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="CommunityToolkit.WinUI.Notifications" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="Microsoft.Extensions.AI" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
@@ -10,7 +9,6 @@
     <PackageReference Include="Serilog" />
     <PackageReference Include="Serilog.Extensions.Hosting" />
     <PackageReference Include="Serilog.Sinks.File" />
-    <PackageReference Include="TickerQ" />
     <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" GeneratePathProperty="true" />
   </ItemGroup>
@@ -32,6 +30,7 @@
     <InternalsVisibleTo Include="SelfClaw.Tests" />
     <ProjectReference Include="..\SelfClaw.Core\SelfClaw.Core.csproj" />
     <ProjectReference Include="..\SelfClaw.Infrastructure\SelfClaw.Infrastructure.csproj" />
+    <ProjectReference Include="..\SelfClaw.Platform.Windows\SelfClaw.Platform.Windows.csproj" />
     <Resource Include="Assets\icon\icon.ico" />
     <None Update="Assets\TranscriptVue\*;Assets\TranscriptVue\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

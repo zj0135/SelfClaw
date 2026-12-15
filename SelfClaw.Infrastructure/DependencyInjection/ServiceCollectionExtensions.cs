@@ -5,6 +5,7 @@ using SelfClaw.Infrastructure.Agents.Direct;
 using SelfClaw.Infrastructure.Agents.Direct.Tools;
 using SelfClaw.Core.Models;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Infrastructure.Agents.Conversations;
@@ -27,7 +28,7 @@ using SelfClaw.Infrastructure.Extensions.Plugins;
 using SelfClaw.Core.Options;
 using SelfClaw.Infrastructure.Git;
 using SelfClaw.Infrastructure.Network;
-using SelfClaw.Infrastructure.Security;
+using SelfClaw.Infrastructure.Processes;
 using SelfClaw.Infrastructure.Tools.Workspace;
 using SelfClaw.Infrastructure.Agents.Runtime.Abstractions;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
@@ -46,6 +47,9 @@ public static class ServiceCollectionExtensions
     {
         storagePaths ??= StoragePathDefaults.CreateDefault();
 
+        services.TryAddSingleton<ISystemProxyReader>(NullSystemProxyReader.Instance);
+        services.TryAddSingleton<IProcessJobFactory>(NullProcessJobFactory.Instance);
+        services.TryAddSingleton<IShellExecutableLocator>(NullShellExecutableLocator.Instance);
         services.AddSingleton(storagePaths);
         services.AddSingleton<SqliteDatabase>();
         services.AddSingleton<SqliteConversationRepository>();
@@ -132,7 +136,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<ISkillTokenDetector>(serviceProvider =>
             serviceProvider.GetRequiredService<SkillTokenParser>());
         services.AddSingleton<SkillRuntimeToolset>();
-        services.AddSingleton<SkillScriptRunner>();
+        services.AddSingleton(serviceProvider => new SkillScriptRunner(
+            processJobFactory: serviceProvider.GetRequiredService<IProcessJobFactory>()));
         services.AddSingleton<McpToolAdapter>();
         services.AddSingleton<PluginContributionService>();
         services.AddSingleton<ExtensionStateChangeNotifier>();
@@ -147,7 +152,10 @@ public static class ServiceCollectionExtensions
                 serviceProvider.GetRequiredService<SkillPackageReader>(),
                 serviceProvider.GetRequiredService<ILogger<UserSkillDiscoveryService>>()));
         services.AddSingleton<McpConfigurationResolver>();
-        services.AddSingleton<McpTransportFactory>();
+        services.AddSingleton(serviceProvider => new McpTransportFactory(
+            serviceProvider.GetService<ILoggerFactory>(),
+            serviceProvider.GetRequiredService<INetworkProxySource>(),
+            serviceProvider.GetRequiredService<ISystemProxyReader>()));
         services.AddSingleton<IMcpClientConnectionFactory, SdkMcpClientConnectionFactory>();
         services.AddSingleton<McpClientManager>();
         services.AddSingleton<IMcpClientManager>(serviceProvider =>
@@ -218,7 +226,9 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAiProviderSettingsService>(provider => provider.GetRequiredService<AiProviderSettingsService>());
         services.AddSingleton<IAiModelCatalog>(provider => provider.GetRequiredService<AiProviderSettingsService>());
         services.AddSingleton<IAiChatClientFactory, AiChatClientFactory>();
-        services.AddSingleton<ISecretProtector, DpapiSecretProtector>();
+        services.AddSingleton<GeneratedImageFileStore>();
+        services.AddSingleton<IGeneratedImageStore>(serviceProvider =>
+            serviceProvider.GetRequiredService<GeneratedImageFileStore>());
         services.AddSingleton<IImageGenerationService>(serviceProvider =>
             new ImageGenerationService(
                 serviceProvider.GetRequiredService<IAiProviderRepository>(),
@@ -229,7 +239,12 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<WorkspaceSearchService>();
         // A host that owns the settings file replaces this registration with its preference source.
         services.AddSingleton<IWorkspaceShellPreferenceSource>(DefaultWorkspaceShellPreferenceSource.Instance);
-        services.AddSingleton<WorkspaceShellRunner>();
+        services.AddSingleton(serviceProvider => new WorkspaceShellRunner(
+            serviceProvider.GetRequiredService<IWorkspaceShellPreferenceSource>(),
+            serviceProvider.GetRequiredService<INetworkProxySource>(),
+            serviceProvider.GetRequiredService<ISystemProxyReader>(),
+            serviceProvider.GetRequiredService<IProcessJobFactory>(),
+            serviceProvider.GetRequiredService<IShellExecutableLocator>()));
         services.AddSingleton<IWorkspaceToolService, WorkspaceToolService>();
         services.AddSingleton<WorkspaceAgentToolset>();
         services.AddSingleton<TodoToolset>();

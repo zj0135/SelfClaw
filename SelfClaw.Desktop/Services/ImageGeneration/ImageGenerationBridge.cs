@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
-using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
@@ -11,7 +9,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.WebView;
 
@@ -27,7 +24,6 @@ internal sealed class ImageGenerationBridge
     private const string MessagePrefix = "image-generation/";
     private const int MaxIdentifierLength = 128;
     private const int MaxCount = 10;
-    private const int RetentionDays = 7;
     private const int MaxSizeLength = 32;
 
     // Base64 spends four characters per three bytes; the ceiling is checked before decoding so an
@@ -37,19 +33,22 @@ internal sealed class ImageGenerationBridge
 
     private readonly IImageGenerationService _imageService;
     private readonly IAiProviderSettingsService _providerSettingsService;
-    private readonly StoragePaths _storagePaths;
+    private readonly IGeneratedImageStore _imageStore;
     private readonly ILogger<ImageGenerationBridge> _logger;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeJobs = new(StringComparer.Ordinal);
 
     public ImageGenerationBridge(
         IImageGenerationService imageService,
         IAiProviderSettingsService providerSettingsService,
-        StoragePaths storagePaths,
+        IGeneratedImageStore imageStore,
         ILogger<ImageGenerationBridge>? logger = null)
     {
+        ArgumentNullException.ThrowIfNull(imageService);
+        ArgumentNullException.ThrowIfNull(providerSettingsService);
+        ArgumentNullException.ThrowIfNull(imageStore);
         _imageService = imageService;
         _providerSettingsService = providerSettingsService;
-        _storagePaths = storagePaths;
+        _imageStore = imageStore;
         _logger = logger ?? NullLogger<ImageGenerationBridge>.Instance;
     }
 
@@ -280,104 +279,40 @@ internal sealed class ImageGenerationBridge
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        var root = GeneratedImagePathRules.ResolveRoot(_storagePaths.AppDataDirectory);
-        PruneExpiredDays(root, now);
+        _imageStore.PruneExpired(now);
 
         var images = new List<object>(result.Images.Count);
         foreach (var item in result.Images)
         {
-            var id = Guid.NewGuid();
-            string? url = null;
+            string id;
+            string? url;
 
             if (item.ImageBytes is { IsEmpty: false } bytes)
             {
-                var relativePath = GeneratedImagePathRules.CreateRelativePath(now, id, DetectExtension(bytes.Span));
-                var fullPath = GeneratedImagePathRules.ResolveFullPath(root, relativePath);
-                var directory = Path.GetDirectoryName(fullPath);
-                if (!string.IsNullOrEmpty(directory))
-                {
-                    Directory.CreateDirectory(directory);
-                }
-
-                await File.WriteAllBytesAsync(fullPath, bytes, cancellationToken).ConfigureAwait(false);
-                url = WebViewMediaAssetUrls.CreateGeneratedImageSourceUrl(relativePath);
+                var stored = await _imageStore.SaveAsync(bytes, now, cancellationToken).ConfigureAwait(false);
+                id = stored.Id.ToString("N");
+                url = WebViewMediaAssetUrls.CreateGeneratedImageSourceUrl(stored.RelativePath);
             }
             else if (item.ImageUri is { } imageUri)
             {
                 // A gateway that ignores the byte request answers with its own URL; it is not ours to cache.
+                id = Guid.NewGuid().ToString("N");
                 url = imageUri.ToString();
             }
-
-            if (url is null)
+            else
             {
                 continue;
             }
 
             images.Add(new
             {
-                id = id.ToString("N"),
+                id,
                 url,
                 revisedPrompt = item.RevisedPrompt
             });
         }
 
         return images;
-    }
-
-    private void PruneExpiredDays(string root, DateTimeOffset now)
-    {
-        try
-        {
-            if (!Directory.Exists(root))
-            {
-                return;
-            }
-
-            var cutoff = now.UtcDateTime.Date.AddDays(-RetentionDays);
-            foreach (var directory in Directory.EnumerateDirectories(root))
-            {
-                var name = Path.GetFileName(directory);
-                if (!DateTime.TryParseExact(name, GeneratedImagePathRules.DayBucketFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day)
-                    || day >= cutoff)
-                {
-                    continue;
-                }
-
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // Retention is housekeeping: a locked file must never fail the render that triggered it.
-            _logger.LogWarning(exception, "Failed to prune generated images under '{Root}'.", root);
-        }
-    }
-
-    /// <summary>
-    /// Gateways answer with whichever format the model produces, so the extension has to come from the
-    /// bytes: labelling a JPEG as <c>.png</c> makes the WebView virtual host serve the wrong media type.
-    /// </summary>
-    private static string DetectExtension(ReadOnlySpan<byte> bytes)
-    {
-        if (bytes.Length >= 8
-            && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
-        {
-            return ".png";
-        }
-
-        if (bytes.Length >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
-        {
-            return ".jpg";
-        }
-
-        if (bytes.Length >= 12
-            && bytes[0] == 0x52 && bytes[1] == 0x49 && bytes[2] == 0x46 && bytes[3] == 0x46
-            && bytes[8] == 0x57 && bytes[9] == 0x45 && bytes[10] == 0x42 && bytes[11] == 0x50)
-        {
-            return ".webp";
-        }
-
-        return ".png";
     }
 
     private static byte[] DecodeBase64(string base64OrDataUri, string label)

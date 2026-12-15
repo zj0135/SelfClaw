@@ -1,5 +1,5 @@
-using SelfClaw.Desktop.Services.Notifications;
 using System.Text;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
@@ -8,9 +8,9 @@ namespace SelfClaw.Desktop.Services.Runtime;
 
 internal sealed class ConversationCompletionNotifier : IConversationCompletionNotifier
 {
-    private readonly DesktopNotificationService _notificationService;
+    private readonly IHostNotificationService _notificationService;
 
-    public ConversationCompletionNotifier(DesktopNotificationService notificationService)
+    public ConversationCompletionNotifier(IHostNotificationService notificationService)
     {
         _notificationService = notificationService;
     }

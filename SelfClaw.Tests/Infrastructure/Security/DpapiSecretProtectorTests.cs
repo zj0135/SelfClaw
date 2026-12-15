@@ -1,6 +1,6 @@
 using FluentAssertions;
 using SelfClaw.Core.Options;
-using SelfClaw.Infrastructure.Security;
+using SelfClaw.Platform.Windows.Security;
 
 namespace SelfClaw.Tests.Infrastructure.Security;
 

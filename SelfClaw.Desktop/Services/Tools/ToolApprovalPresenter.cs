@@ -1,4 +1,3 @@
-using SelfClaw.Desktop.Services.Notifications;
 using System.Text;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
@@ -11,7 +10,7 @@ internal sealed class ToolApprovalPresenter : IDisposable
 {
     private readonly DesktopToolApprovalHandler _handler;
     private readonly AgentActivityCoordinator _activity;
-    private readonly DesktopNotificationService _notifications;
+    private readonly IHostNotificationService _notifications;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
     private Guid? _publishedId;
@@ -20,7 +19,7 @@ internal sealed class ToolApprovalPresenter : IDisposable
     private long _revision;
 
     public ToolApprovalPresenter(DesktopToolApprovalHandler handler, AgentActivityCoordinator activity,
-        DesktopNotificationService notifications, WebViewHostChannel channel, IUiDispatcher dispatcher)
+        IHostNotificationService notifications, WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _handler = handler;
         _activity = activity;

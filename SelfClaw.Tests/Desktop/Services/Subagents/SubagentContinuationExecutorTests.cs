@@ -40,7 +40,7 @@ public sealed class SubagentContinuationExecutorTests
         });
         var executor = new SubagentContinuationExecutor(deliveries, runtime, context.Recorder, context.Approvals,
             new SubagentTaskSnapshotSerializer(), new SubagentCompletionBatchSerializer(), runs, sessions,
-            new DesktopNotificationService(NullLogger<DesktopNotificationService>.Instance), NullLogger<SubagentContinuationExecutor>.Instance);
+            new NullHostNotificationService(), NullLogger<SubagentContinuationExecutor>.Instance);
         var attempts = completion == RunCompletionStatus.Truncated && !hasTool ? 3 : 1;
         var now = DateTimeOffset.UtcNow;
         for (var attempt = 1; attempt <= attempts; attempt++)

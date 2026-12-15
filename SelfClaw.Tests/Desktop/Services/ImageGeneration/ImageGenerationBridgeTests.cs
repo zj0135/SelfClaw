@@ -10,6 +10,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.ImageGeneration;
 using SelfClaw.Core.Options;
+using SelfClaw.Infrastructure.ImageGeneration;
 using Xunit;
 
 namespace SelfClaw.Tests.Desktop.Services.ImageGeneration;
@@ -150,7 +151,7 @@ public sealed class ImageGenerationBridgeTests
         return new ImageGenerationBridge(
             service ?? new CapturingImageGenerationService(),
             new StubSettingsService(state),
-            paths);
+            new GeneratedImageFileStore(paths));
     }
 
     private static AiModelView Model(Guid id, string model) => new(

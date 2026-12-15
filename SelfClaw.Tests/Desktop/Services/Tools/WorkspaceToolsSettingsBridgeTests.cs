@@ -6,6 +6,7 @@ using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;
+using SelfClaw.Platform.Windows.Processes;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Tools;
@@ -123,7 +124,8 @@ public sealed class WorkspaceToolsSettingsBridgeTests : IDisposable
         channel.MarkReady();
         service = new WorkspaceToolsSettingsService(
             new DesktopSettingsJsonStore(StoragePathDefaults.Create(_root,
-                Path.Combine(_root, "test.db"), Path.Combine(_root, "secrets"))));
+                Path.Combine(_root, "test.db"), Path.Combine(_root, "secrets"))),
+            new WindowsShellExecutableLocator());
         return new WorkspaceToolsSettingsBridge(
             service,
             channel,

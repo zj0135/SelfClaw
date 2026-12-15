@@ -1,5 +1,3 @@
-using System.Windows;
-using System.Windows.Threading;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -13,34 +11,41 @@ internal sealed class DesktopConversationActivationService
     private readonly MainWindowViewModel _viewModel;
     private readonly IConversationRepository _conversations;
     private readonly WebViewHostChannel _channel;
-    private readonly Dispatcher _dispatcher;
+    private readonly IShellActivationTarget _shellTarget;
+    private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<DesktopConversationActivationService> _logger;
-    private Window? _window;
     private int _generation;
 
-    public DesktopConversationActivationService(MainWindowViewModel viewModel, IConversationRepository conversations,
-        WebViewHostChannel channel, Dispatcher dispatcher, ILogger<DesktopConversationActivationService> logger)
+    public DesktopConversationActivationService(
+        MainWindowViewModel viewModel,
+        IConversationRepository conversations,
+        WebViewHostChannel channel,
+        IShellActivationTarget shellTarget,
+        IUiDispatcher dispatcher,
+        ILogger<DesktopConversationActivationService> logger)
     {
+        ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(conversations);
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(shellTarget);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(logger);
+
         _viewModel = viewModel;
         _conversations = conversations;
         _channel = channel;
+        _shellTarget = shellTarget;
         _dispatcher = dispatcher;
         _logger = logger;
     }
 
-    public void RegisterMainWindow(Window window)
-    {
-        ArgumentNullException.ThrowIfNull(window);
-        _window = window;
-    }
-
     public async Task<bool> ActivateAsync(Guid? conversationId = null)
     {
-        if (_dispatcher.HasShutdownStarted) return false;
+        if (_dispatcher.IsShuttingDown) return false;
         if (!_dispatcher.CheckAccess())
             return await (await _dispatcher.InvokeAsync(() => ActivateAsync(conversationId)));
         var generation = ++_generation;
-        RestoreWindow();
+        _shellTarget.RestoreMainWindow();
         if (conversationId is not Guid id) return true;
         try
         {
@@ -70,21 +75,11 @@ internal sealed class DesktopConversationActivationService
     /// </summary>
     public async Task<bool> ActivateAutomationAsync(Guid runId)
     {
-        if (_dispatcher.HasShutdownStarted) return false;
+        if (_dispatcher.IsShuttingDown) return false;
         if (!_dispatcher.CheckAccess())
             return await (await _dispatcher.InvokeAsync(() => ActivateAutomationAsync(runId)));
-        RestoreWindow();
+        _shellTarget.RestoreMainWindow();
         _channel.PostPush(new { type = "automation/open-run", runId = runId.ToString("D") });
         return true;
-    }
-
-    private void RestoreWindow()
-    {
-        if (_window is not { } window) return;
-        if (!window.IsVisible) window.Show();
-        if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
-        window.Activate();
-        window.Focus();
-        WindowActivation.BringToFront(window);
     }
 }

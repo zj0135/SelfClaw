@@ -143,13 +143,12 @@ internal sealed class AutomationSchedulerHost : BackgroundService
     }
 
     internal async Task HandleTickerAsync(
-        AutomationTickerPayload payload,
+        Guid taskId,
         DateTimeOffset scheduledForUtc,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(payload);
         await _recoveryCompleted.Task.ConfigureAwait(false);
-        var task = await _taskStore.GetAsync(payload.TaskId, cancellationToken).ConfigureAwait(false);
+        var task = await _taskStore.GetAsync(taskId, cancellationToken).ConfigureAwait(false);
         if (task is null || !task.IsEnabled || task.Kind == AutomationTaskKind.None)
         {
             return;

@@ -1,4 +1,3 @@
-using SelfClaw.Desktop.Services.Notifications;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
@@ -20,7 +19,7 @@ internal sealed class SubagentDeliveryDispatcher : BackgroundService
     private readonly IConversationRepository _conversationRepository;
     private readonly ConversationRunCoordinator _runs;
     private readonly SubagentContinuationExecutor _executor;
-    private readonly DesktopNotificationService _notificationService;
+    private readonly IHostNotificationService _notificationService;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<SubagentDeliveryDispatcher> _logger;
     private readonly HashSet<Task> _runningContinuations = [];
@@ -32,7 +31,7 @@ internal sealed class SubagentDeliveryDispatcher : BackgroundService
         IConversationRepository conversationRepository,
         ConversationRunCoordinator runs,
         SubagentContinuationExecutor executor,
-        DesktopNotificationService notificationService,
+        IHostNotificationService notificationService,
         ILogger<SubagentDeliveryDispatcher> logger)
         : this(
             deliveryStore,
@@ -50,7 +49,7 @@ internal sealed class SubagentDeliveryDispatcher : BackgroundService
         IConversationRepository conversationRepository,
         ConversationRunCoordinator runs,
         SubagentContinuationExecutor executor,
-        DesktopNotificationService notificationService,
+        IHostNotificationService notificationService,
         TimeProvider timeProvider,
         ILogger<SubagentDeliveryDispatcher> logger)
     {

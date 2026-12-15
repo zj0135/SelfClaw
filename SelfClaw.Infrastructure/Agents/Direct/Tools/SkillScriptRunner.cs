@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Infrastructure.Agents.Direct.Tools.Models;
 using SelfClaw.Infrastructure.Extensions.Skills;
 using SelfClaw.Infrastructure.Extensions.Skills.Models;
@@ -33,10 +34,14 @@ internal sealed class SkillScriptRunner
     ];
 
     private readonly Func<string, string?> _resolveExecutable;
+    private readonly IProcessJobFactory _processJobFactory;
 
-    public SkillScriptRunner(Func<string, string?>? resolveExecutable = null)
+    public SkillScriptRunner(
+        Func<string, string?>? resolveExecutable = null,
+        IProcessJobFactory? processJobFactory = null)
     {
         _resolveExecutable = resolveExecutable ?? ResolveFromPath;
+        _processJobFactory = processJobFactory ?? NullProcessJobFactory.Instance;
     }
 
     /// <summary>
@@ -89,7 +94,8 @@ internal sealed class SkillScriptRunner
                 CreateStartInfo(skillRoot, filePath, extension, arguments ?? []),
                 timeoutSeconds,
                 TimeoutSubject,
-                cancellationToken)
+                cancellationToken,
+                _processJobFactory)
             .ConfigureAwait(false);
         return new SkillScriptResult(
             relativePath,

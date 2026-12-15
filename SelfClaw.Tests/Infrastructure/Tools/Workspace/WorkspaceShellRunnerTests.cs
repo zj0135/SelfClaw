@@ -2,8 +2,8 @@ using System.Diagnostics;
 using FluentAssertions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Infrastructure.Processes;
 using SelfClaw.Infrastructure.Tools.Workspace;
+using SelfClaw.Platform.Windows.Processes;
 
 namespace SelfClaw.Tests.Infrastructure.Tools.Workspace;
 
@@ -92,10 +92,13 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
         // The reported shape: `cd ui && (nohup npm run dev > log 2>&1 &) ; sleep 150; tail -40 log`. The
         // subshell exits at once, so the service keeps running with no parent chain leading back to the
         // shell that started it and no pipe holding the call open either. Only the job can reach it.
-        if (ShellExecutableLocator.TryFindGitBash() is null) return;
+        if (WindowsShellExecutableLocator.TryFindGitBash() is null) return;
         var pidFile = Path.Combine(_root, "detached.pid");
         using var cancellation = new CancellationTokenSource();
-        var runner = new WorkspaceShellRunner(new StubShellPreferenceSource(WorkspaceShellKind.GitBash));
+        var runner = new WorkspaceShellRunner(
+            new StubShellPreferenceSource(WorkspaceShellKind.GitBash),
+            processJobFactory: new WindowsProcessJobFactory(),
+            shellExecutableLocator: new WindowsShellExecutableLocator());
         var run = runner.RunShellCommandAsync(_root,
             $"{DetachedServiceCommand(pidFile, sleep: 300)} ; sleep 300", 300, cancellation.Token);
         var detachedPid = await ReadPidAsync(pidFile);
@@ -117,9 +120,12 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
     public async Task A_command_that_finishes_normally_does_not_kill_what_it_started()
     {
         // `start chrome` / `code .` hand a window to the user and return; the call must not take it down.
-        if (ShellExecutableLocator.TryFindGitBash() is null) return;
+        if (WindowsShellExecutableLocator.TryFindGitBash() is null) return;
         var pidFile = Path.Combine(_root, "spawned.pid");
-        var runner = new WorkspaceShellRunner(new StubShellPreferenceSource(WorkspaceShellKind.GitBash));
+        var runner = new WorkspaceShellRunner(
+            new StubShellPreferenceSource(WorkspaceShellKind.GitBash),
+            processJobFactory: new WindowsProcessJobFactory(),
+            shellExecutableLocator: new WindowsShellExecutableLocator());
 
         var result = await runner.RunShellCommandAsync(_root,
             $"{DetachedServiceCommand(pidFile, sleep: 300)} ; echo started", 60);
@@ -289,7 +295,7 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
     {
         // A machine without pwsh cannot exercise this; everything assertable without it is covered by
         // the CreateProcessStartInfo tests above.
-        if (ShellExecutableLocator.TryFindPowerShellSeven() is null) return;
+        if (WindowsShellExecutableLocator.TryFindPowerShellSeven() is null) return;
 
         var runner = new WorkspaceShellRunner(new StubShellPreferenceSource(WorkspaceShellKind.PowerShellSeven));
 
@@ -304,9 +310,11 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
     [Fact]
     public async Task Git_bash_runs_posix_syntax_and_reports_the_shell_kind()
     {
-        if (ShellExecutableLocator.TryFindGitBash() is null) return;
+        if (WindowsShellExecutableLocator.TryFindGitBash() is null) return;
 
-        var runner = new WorkspaceShellRunner(new StubShellPreferenceSource(WorkspaceShellKind.GitBash));
+        var runner = new WorkspaceShellRunner(
+            new StubShellPreferenceSource(WorkspaceShellKind.GitBash),
+            shellExecutableLocator: new WindowsShellExecutableLocator());
 
         var result = await runner.RunShellCommandAsync(_root, "echo hello", 15);
 
@@ -318,9 +326,11 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
     [Fact]
     public async Task Git_bash_without_an_installation_fails_with_guidance()
     {
-        if (ShellExecutableLocator.TryFindGitBash() is not null) return;
+        if (WindowsShellExecutableLocator.TryFindGitBash() is not null) return;
 
-        var runner = new WorkspaceShellRunner(new StubShellPreferenceSource(WorkspaceShellKind.GitBash));
+        var runner = new WorkspaceShellRunner(
+            new StubShellPreferenceSource(WorkspaceShellKind.GitBash),
+            shellExecutableLocator: new WindowsShellExecutableLocator());
 
         Func<Task> run = () => runner.RunShellCommandAsync(_root, "echo hi", 10);
         await run.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Git for Windows*");
@@ -335,13 +345,13 @@ public sealed class WorkspaceShellRunnerTests : IDisposable
         File.WriteAllText(fakeBash, string.Empty);
         var system32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
 
-        ShellExecutableLocator.FindOnPath("bash.exe", $"{system32};{fakeBin}", skipSystem32: true)
+        WindowsShellExecutableLocator.FindOnPath("bash.exe", $"{system32};{fakeBin}", skipSystem32: true)
             .Should().Be(fakeBash);
     }
 
     [Fact]
     public void FindOnPath_returns_null_when_no_directory_has_the_file()
-        => ShellExecutableLocator.FindOnPath("definitely-missing.exe", _root).Should().BeNull();
+        => WindowsShellExecutableLocator.FindOnPath("definitely-missing.exe", _root).Should().BeNull();
 
     [Fact]
     public async Task The_child_shell_receives_the_selected_network_exit()

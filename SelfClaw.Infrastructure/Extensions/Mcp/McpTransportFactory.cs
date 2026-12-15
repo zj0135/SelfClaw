@@ -21,11 +21,16 @@ internal sealed class McpTransportFactory
 
     private readonly ILoggerFactory _loggerFactory;
     private readonly INetworkProxySource _proxySource;
+    private readonly ISystemProxyReader _systemProxyReader;
 
-    public McpTransportFactory(ILoggerFactory? loggerFactory = null, INetworkProxySource? proxySource = null)
+    public McpTransportFactory(
+        ILoggerFactory? loggerFactory = null,
+        INetworkProxySource? proxySource = null,
+        ISystemProxyReader? systemProxyReader = null)
     {
         _loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         _proxySource = proxySource ?? DefaultNetworkProxySource.Instance;
+        _systemProxyReader = systemProxyReader ?? NullSystemProxyReader.Instance;
     }
 
     public IClientTransport Create(
@@ -110,7 +115,7 @@ internal sealed class McpTransportFactory
     /// </summary>
     internal StdioClientTransportOptions ApplyProxyEnvironment(StdioClientTransportOptions options)
     {
-        var entries = NetworkProxyEnvironment.Entries(_proxySource.Current);
+        var entries = NetworkProxyEnvironment.Entries(_proxySource.Current, _systemProxyReader);
         if (entries.Count == 0)
         {
             return options;

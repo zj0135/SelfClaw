@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using SelfClaw.Core.Interfaces;
 
 namespace SelfClaw.Infrastructure.Processes;
 
@@ -25,7 +26,8 @@ internal static class ProcessRunner
         ProcessStartInfo startInfo,
         int timeoutSeconds,
         string timeoutSubject,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IProcessJobFactory? processJobFactory = null)
     {
         ArgumentNullException.ThrowIfNull(startInfo);
         cancellationToken.ThrowIfCancellationRequested();
@@ -50,7 +52,7 @@ internal static class ProcessRunner
         // Enrolled immediately after the start, before the first read, so the command cannot get far enough
         // to spawn a service that would miss the job. A job that cannot be created (or a process that exits
         // first) leaves the tree kill below as the only owner, which is the previous behaviour.
-        using var job = ProcessJob.TryCreate();
+        using var job = (processJobFactory ?? NullProcessJobFactory.Instance).TryCreate();
         var ownsJob = job?.TryAssign(process) == true;
         var completedNormally = false;
 

@@ -13,6 +13,12 @@ using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions.Skills;
 using SelfClaw.Core.Options;
+using SelfClaw.Platform.Windows;
+using SelfClaw.Platform.Windows.Notifications;
+using SelfClaw.Platform.Windows.Processes;
+using SelfClaw.Platform.Windows.Security;
+using SelfClaw.Platform.Windows.Terminal;
+using SelfClaw.Platform.Windows.Windowing;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Composition;
@@ -34,6 +40,7 @@ public sealed class DesktopServiceRegistrationTests
                 var services = new ServiceCollection();
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
+                services.AddSelfClawWindowsPlatform();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -41,6 +48,13 @@ public sealed class DesktopServiceRegistrationTests
                 store.Should().BeOfType<SqliteConversationInputRepository>();
                 provider.GetRequiredService<IUiDispatcher>().Should().BeOfType<WpfUiDispatcher>();
                 provider.GetRequiredService<IUiTimerFactory>().Should().BeOfType<WpfUiTimerFactory>();
+                provider.GetRequiredService<ISecretProtector>().Should().BeOfType<DpapiSecretProtector>();
+                provider.GetRequiredService<IProcessJobFactory>().Should().BeOfType<WindowsProcessJobFactory>();
+                provider.GetRequiredService<IShellExecutableLocator>().Should().BeOfType<WindowsShellExecutableLocator>();
+                provider.GetRequiredService<ITerminalSessionFactory>().Should().BeOfType<ConPtyTerminalSessionFactory>();
+                provider.GetRequiredService<INativeWindowEffects>().Should().BeOfType<WindowsDwmEffects>();
+                provider.GetRequiredService<INativeWindowActivation>().Should().BeOfType<WindowsForegroundActivation>();
+                provider.GetRequiredService<IHostNotificationService>().Should().BeOfType<WindowsToastNotificationService>();
                 provider.GetRequiredService<IConversationInputSchedulerStore>().Should().BeSameAs(store);
                 provider.GetRequiredService<IConversationInputUpdateStore>().Should().BeSameAs(store);
                 provider.GetRequiredService<IConversationInputRepository>().Should().BeSameAs(store);
@@ -73,6 +87,7 @@ public sealed class DesktopServiceRegistrationTests
                 var services = new ServiceCollection();
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
+                services.AddSelfClawWindowsPlatform();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -108,6 +123,7 @@ public sealed class DesktopServiceRegistrationTests
                 var services = new ServiceCollection();
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
+                services.AddSelfClawWindowsPlatform();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 
@@ -139,6 +155,7 @@ public sealed class DesktopServiceRegistrationTests
                 var services = new ServiceCollection();
                 services.AddLogging();
                 services.AddSelfClawInfrastructure(paths);
+                services.AddSelfClawWindowsPlatform();
                 services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
 

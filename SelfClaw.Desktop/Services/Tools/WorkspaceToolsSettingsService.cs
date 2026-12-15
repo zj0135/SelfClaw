@@ -1,7 +1,6 @@
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Settings;
-using SelfClaw.Infrastructure.Processes;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -27,13 +26,19 @@ public sealed class WorkspaceToolsSettingsService : IWorkspaceShellPreferenceSou
     };
 
     private readonly DesktopSettingsJsonStore _settingsStore;
+    private readonly IShellExecutableLocator _shellLocator;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private WorkspaceShellPreference _preference = new();
     private bool _loaded;
 
-    public WorkspaceToolsSettingsService(DesktopSettingsJsonStore settingsStore)
+    public WorkspaceToolsSettingsService(
+        DesktopSettingsJsonStore settingsStore,
+        IShellExecutableLocator shellLocator)
     {
+        ArgumentNullException.ThrowIfNull(settingsStore);
+        ArgumentNullException.ThrowIfNull(shellLocator);
         _settingsStore = settingsStore;
+        _shellLocator = shellLocator;
     }
 
     /// <summary>Raised after a committed change; the payload is the new preference.</summary>
@@ -83,14 +88,7 @@ public sealed class WorkspaceToolsSettingsService : IWorkspaceShellPreferenceSou
         List<WorkspaceShellAvailability> shells = [];
         foreach (var kind in Enum.GetValues<WorkspaceShellKind>())
         {
-            var resolvedPath = kind switch
-            {
-                WorkspaceShellKind.WindowsPowerShell => ShellExecutableLocator.TryFindWindowsPowerShell(),
-                WorkspaceShellKind.PowerShellSeven => ShellExecutableLocator.TryFindPowerShellSeven(),
-                WorkspaceShellKind.CommandPrompt => ShellExecutableLocator.TryFindCommandPrompt(),
-                WorkspaceShellKind.GitBash => ShellExecutableLocator.TryFindGitBash(),
-                _ => null,
-            };
+            var resolvedPath = _shellLocator.TryFindExecutable(kind);
             shells.Add(new WorkspaceShellAvailability(kind, resolvedPath is not null, resolvedPath ?? string.Empty));
         }
 

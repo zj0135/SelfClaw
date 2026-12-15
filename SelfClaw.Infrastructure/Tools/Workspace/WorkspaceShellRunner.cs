@@ -18,13 +18,22 @@ internal sealed class WorkspaceShellRunner
 
     private readonly IWorkspaceShellPreferenceSource? _preferenceSource;
     private readonly INetworkProxySource _proxySource;
+    private readonly ISystemProxyReader _systemProxyReader;
+    private readonly IProcessJobFactory _processJobFactory;
+    private readonly IShellExecutableLocator _shellExecutableLocator;
 
     public WorkspaceShellRunner(
         IWorkspaceShellPreferenceSource? preferenceSource = null,
-        INetworkProxySource? proxySource = null)
+        INetworkProxySource? proxySource = null,
+        ISystemProxyReader? systemProxyReader = null,
+        IProcessJobFactory? processJobFactory = null,
+        IShellExecutableLocator? shellExecutableLocator = null)
     {
         _preferenceSource = preferenceSource;
         _proxySource = proxySource ?? DefaultNetworkProxySource.Instance;
+        _systemProxyReader = systemProxyReader ?? NullSystemProxyReader.Instance;
+        _processJobFactory = processJobFactory ?? NullProcessJobFactory.Instance;
+        _shellExecutableLocator = shellExecutableLocator ?? NullShellExecutableLocator.Instance;
     }
 
     /// <summary>
@@ -56,20 +65,25 @@ internal sealed class WorkspaceShellRunner
         var preference = _preferenceSource is null
             ? new WorkspaceShellPreference()
             : await _preferenceSource.GetPreferenceAsync(cancellationToken).ConfigureAwait(false);
-        var startInfo = CreateProcessStartInfo(root, command, preference.ShellKind);
+        var startInfo = CreateProcessStartInfo(root, command, preference.ShellKind, _shellExecutableLocator);
         // A command the model runs may install packages or call an API, so it leaves through the same exit
         // as SelfClaw's own requests instead of whatever the parent process happened to inherit.
-        NetworkProxyEnvironment.Apply(_proxySource.Current, startInfo);
+        NetworkProxyEnvironment.Apply(_proxySource.Current, startInfo, _systemProxyReader);
         var result = await ProcessRunner.RunAsync(
                 startInfo,
                 timeoutSeconds,
                 $"{WorkspaceShellText.Name(preference.ShellKind)} command",
-                cancellationToken)
+                cancellationToken,
+                _processJobFactory)
             .ConfigureAwait(false);
         return CreateResult(command, preference.ShellKind, result);
     }
 
-    internal static ProcessStartInfo CreateProcessStartInfo(string root, string command, WorkspaceShellKind kind)
+    internal static ProcessStartInfo CreateProcessStartInfo(
+        string root,
+        string command,
+        WorkspaceShellKind kind,
+        IShellExecutableLocator? shellExecutableLocator = null)
     {
         var startInfo = new ProcessStartInfo { WorkingDirectory = root };
         switch (kind)
@@ -102,7 +116,8 @@ internal sealed class WorkspaceShellRunner
                 startInfo.ArgumentList.Add(command);
                 break;
             case WorkspaceShellKind.GitBash:
-                startInfo.FileName = ShellExecutableLocator.TryFindGitBash()
+                startInfo.FileName = (shellExecutableLocator ?? NullShellExecutableLocator.Instance)
+                    .TryFindExecutable(WorkspaceShellKind.GitBash)
                     ?? throw new InvalidOperationException(GitBashMissingMessage);
                 startInfo.ArgumentList.Add("-c");
                 startInfo.ArgumentList.Add(command);

@@ -1,6 +1,6 @@
 using System.Text.Json;
+using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Settings;
 
 namespace SelfClaw.Desktop.Services.Automation;
@@ -13,10 +13,10 @@ internal sealed class AutomationRunNotifier : IAutomationRunNotifier
 {
     private const string SettingsNodeName = "automation";
     private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
-    private readonly DesktopNotificationService _notifications;
+    private readonly IHostNotificationService _notifications;
     private readonly DesktopSettingsJsonStore _settings;
 
-    public AutomationRunNotifier(DesktopNotificationService notifications, DesktopSettingsJsonStore settings)
+    public AutomationRunNotifier(IHostNotificationService notifications, DesktopSettingsJsonStore settings)
     {
         _notifications = notifications;
         _settings = settings;

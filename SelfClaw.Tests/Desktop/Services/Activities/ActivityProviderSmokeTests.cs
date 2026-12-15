@@ -10,6 +10,7 @@ using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Agents.Runtime;
 using SelfClaw.Infrastructure.AiProviders.Abstractions;
 using SelfClaw.Core.Options;
+using SelfClaw.Platform.Windows;
 using SelfClaw.Tests.TestDoubles;
 using Xunit.Abstractions;
 
@@ -31,7 +32,11 @@ public sealed class ActivityProviderSmokeTests(ITestOutputHelper output)
             await copy.OpenAsync();
             original.BackupDatabase(copy);
         }
-        await using var services = new ServiceCollection().AddLogging().AddSelfClawInfrastructure(paths).BuildServiceProvider();
+        await using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSelfClawInfrastructure(paths)
+            .AddSelfClawWindowsPlatform()
+            .BuildServiceProvider();
         var repository = services.GetRequiredService<IAiProviderRepository>();
         await repository.InitializeAsync();
         var profiles = await repository.ListEnabledModelProfilesAsync();

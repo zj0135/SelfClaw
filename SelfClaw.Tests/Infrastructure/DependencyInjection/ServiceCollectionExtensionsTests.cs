@@ -12,6 +12,10 @@ using SelfClaw.Infrastructure.AiProviders;
 using SelfClaw.Infrastructure.AiProviders.Abstractions;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
+using SelfClaw.Infrastructure.ImageGeneration;
+using SelfClaw.Infrastructure.Network;
+using SelfClaw.Infrastructure.Processes;
+using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Infrastructure.DependencyInjection;
 
@@ -32,6 +36,7 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
             Path.Combine(_rootPath, "selfclaw.db"),
             Path.Combine(_rootPath, "secrets"));
         var services = new ServiceCollection();
+        services.AddSingleton<ISecretProtector, InMemorySecretProtector>();
         services.AddSelfClawInfrastructure(storagePaths);
 
         await using var provider = services.BuildServiceProvider();
@@ -69,6 +74,7 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
             Path.Combine(_rootPath, "selfclaw.db"),
             Path.Combine(_rootPath, "secrets"));
         var services = new ServiceCollection();
+        services.AddSingleton<ISecretProtector, InMemorySecretProtector>();
 
         services.AddSelfClawInfrastructure(storagePaths);
 
@@ -89,6 +95,10 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
         var modelCatalog = provider.GetRequiredService<IAiModelCatalog>();
         var chatClientFactory = provider.GetRequiredService<IAiChatClientFactory>();
         var scheduleCalculator = provider.GetRequiredService<IAutomationScheduleCalculator>();
+        var generatedImageStore = provider.GetRequiredService<IGeneratedImageStore>();
+        var systemProxyReader = provider.GetRequiredService<ISystemProxyReader>();
+        var processJobFactory = provider.GetRequiredService<IProcessJobFactory>();
+        var shellLocator = provider.GetRequiredService<IShellExecutableLocator>();
 
         repository.Should().BeOfType<SqliteAiProviderRepository>();
         packageRepository.Should().BeOfType<SqliteExtensionRepository>();
@@ -114,6 +124,13 @@ public sealed class ServiceCollectionExtensionsTests : IDisposable
         settingsService.Should().BeOfType<AiProviderSettingsService>();
         chatClientFactory.Should().BeOfType<AiChatClientFactory>();
         scheduleCalculator.Should().BeOfType<AutomationScheduleCalculator>();
+        generatedImageStore.Should().BeOfType<GeneratedImageFileStore>();
+        systemProxyReader.Should().BeOfType<NullSystemProxyReader>();
+        systemProxyReader.TryReadAddress().Should().BeNull();
+        processJobFactory.Should().BeOfType<NullProcessJobFactory>();
+        processJobFactory.TryCreate().Should().BeNull();
+        shellLocator.Should().BeOfType<NullShellExecutableLocator>();
+        shellLocator.TryFindExecutable(WorkspaceShellKind.GitBash).Should().BeNull();
     }
 
     public void Dispose()

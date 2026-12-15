@@ -1,52 +1,42 @@
-using SelfClaw.Desktop.Services.Agents;
-using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.Settings;
-using SelfClaw.Desktop.Services.SystemTray;
-using SelfClaw.Desktop.Services.Agents.Definitions;
-using System.IO;
-using System.Text;
-using System.Windows;
 using System.Windows.Threading;
-using CommunityToolkit.WinUI.Notifications;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.AiProviders;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Services.Activities;
+using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Desktop.Services.Agents;
+using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Attachments;
 using SelfClaw.Desktop.Services.Attachments.Abstractions;
+using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.Compression;
+using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.ImageGeneration;
 using SelfClaw.Desktop.Services.Network;
+using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Runtime.Abstractions;
+using SelfClaw.Desktop.Services.Settings;
 using SelfClaw.Desktop.Services.Subagents;
+using SelfClaw.Desktop.Services.SystemTray;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Tools;
-using SelfClaw.Desktop.Services.Windowing;
-using SelfClaw.Desktop.Services.Terminal.Abstractions;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Desktop.Services.Usage;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
-using SelfClaw.Core.Options;
 using SelfClaw.Desktop.ViewModels;
-using Serilog;
-using Serilog.Events;
-using TickerQ.DependencyInjection;
-using TickerQ.Utilities.Enums;
+using SelfClaw.Infrastructure.Automation;
 
 namespace SelfClaw.Desktop.Composition;
 
@@ -66,7 +56,11 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<DesktopToolApprovalHandler>();
         services.AddSingleton<DesktopUserQuestionHandler>();
         services.AddSingleton<AgentActivityCoordinator>();
-        services.AddSingleton<DesktopNotificationService>();
+        services.AddSingleton<WpfMainWindowShellTarget>();
+        services.AddSingleton<IMainWindowVisibilitySource>(services =>
+            services.GetRequiredService<WpfMainWindowShellTarget>());
+        services.AddSingleton<IShellActivationTarget>(services =>
+            services.GetRequiredService<WpfMainWindowShellTarget>());
         services.AddSingleton<DesktopNotificationActivationService>();
         services.AddSingleton<DesktopConversationActivationService>();
         services.AddSingleton<ToolApprovalPresenter>();
@@ -134,7 +128,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<ITranscriptChangeSink>(services =>
             services.GetRequiredService<TranscriptPublisher>());
         services.AddSingleton<ConversationSessionCoordinator>();
-        services.AddSingleton<ITerminalSessionFactory, ConPtyTerminalSessionFactory>();
         services.AddSingleton(services => new TerminalHostController(
             services.GetRequiredService<ITerminalSessionFactory>(),
             services.GetRequiredService<WebViewHostChannel>(),
@@ -226,6 +219,8 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<TerminalHostController>(),
             services.GetRequiredService<AppearanceSettingsService>(),
             services.GetRequiredService<StoragePaths>(),
+            services.GetRequiredService<INativeWindowEffects>(),
+            services.GetRequiredService<INativeWindowActivation>(),
             services.GetRequiredService<ILogger<MainWindow>>()));
     }
 
@@ -238,33 +233,13 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<IAutomationRunNotifier, AutomationRunNotifier>();
         services.AddSingleton<IAutomationTaskService, AutomationTaskService>();
         services.AddSingleton<IAutomationRunExecutor, AutomationRunExecutor>();
-        services.AddSingleton<IAutomationScheduleRegistrar, TickerQAutomationScheduleRegistrar>();
         services.AddSingleton<AutomationSchedulerHost>();
         services.AddHostedService(services =>
             services.GetRequiredService<AutomationSchedulerHost>());
-        services.AddTickerQ(options =>
-        {
-            options.ConfigureScheduler(scheduler =>
-            {
-                scheduler.SchedulerTimeZone = TimeZoneInfo.Local;
-                scheduler.MaxConcurrency = 1;
-                scheduler.MinPollingInterval = TimeSpan.FromSeconds(1);
-            });
-        });
-        services.MapTicker<AutomationTickerPayload>(
-            TickerQAutomationScheduleRegistrar.FunctionName,
-            (context, provider, cancellationToken) =>
-            {
-                var payload = context.Request;
-                var scheduledFor = payload.ScheduledForUtc ?? new DateTimeOffset(
-                    context.ScheduledFor.Kind == DateTimeKind.Utc
-                        ? context.ScheduledFor
-                        : TimeZoneInfo.ConvertTimeToUtc(
-                            DateTime.SpecifyKind(context.ScheduledFor, DateTimeKind.Unspecified),
-                            TimeZoneInfo.Local));
-                return provider.GetRequiredService<AutomationSchedulerHost>()
-                    .HandleTickerAsync(payload, scheduledFor, cancellationToken);
-            });
+        services.AddSelfClawAutomationTickerScheduling(
+            (provider, taskId, scheduledForUtc, cancellationToken) =>
+                provider.GetRequiredService<AutomationSchedulerHost>()
+                    .HandleTickerAsync(taskId, scheduledForUtc, cancellationToken));
         return services;
     }
 }

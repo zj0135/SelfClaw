@@ -2,28 +2,29 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Threading;
-using CommunityToolkit.WinUI.Notifications;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Core.Interfaces;
+using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Network;
 using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.SingleInstance;
 using SelfClaw.Desktop.Services.SystemTray;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Infrastructure;
-using SelfClaw.Core.Options;
+using SelfClaw.Infrastructure.Automation;
+using SelfClaw.Platform.Windows;
+using SelfClaw.Platform.Windows.SingleInstance;
 using Serilog;
 using Serilog.Events;
-using TickerQ.DependencyInjection;
-using TickerQ.Utilities.Enums;
 
 namespace SelfClaw.Desktop;
 
@@ -34,10 +35,11 @@ public sealed partial class App : System.Windows.Application
     private static readonly TimeSpan PrimaryExitGrace = TimeSpan.FromSeconds(2);
 
     private IHost? _host;
-    private DesktopSingleInstanceGuard? _singleInstance;
+    private ISingleInstanceGuard? _singleInstance;
+    private IHostNotificationService? _notificationService;
     private StoragePaths? _storagePaths;
     private int _isShowingUnhandledExceptionDialog;
-    private bool _toastActivationRegistered;
+    private bool _notificationActivationRegistered;
     private Task _startupTask = Task.CompletedTask;
     private Task? _shutdownTask;
     private bool _allowClose;
@@ -48,7 +50,7 @@ public sealed partial class App : System.Windows.Application
         base.OnStartup(e);
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
-        _singleInstance = new DesktopSingleInstanceGuard(Dispatcher);
+        _singleInstance = new WindowsSingleInstanceGuard();
         if (!_singleInstance.TryAcquire(TimeSpan.Zero) && !TryBecomePrimaryAfterSignal())
         {
             // 已经有主进程了：它那边的窗口正被叫出来，本进程不碰数据库、不建宿主，直接退出。
@@ -71,7 +73,25 @@ public sealed partial class App : System.Windows.Application
     }
 
     private void RegisterSingleInstanceActivation()
-        => _singleInstance?.SetActivationHandler(() => _ = ActivateFromSecondInstanceAsync());
+        => _singleInstance?.SetActivationHandler(DispatchSecondInstanceActivation);
+
+    private void DispatchSecondInstanceActivation()
+    {
+        // 关闭中收到请求无处可去：别把一个正在拆的窗口又 Show 回来。
+        if (Dispatcher.HasShutdownStarted || Dispatcher.HasShutdownFinished)
+        {
+            return;
+        }
+
+        try
+        {
+            _ = Dispatcher.BeginInvoke(DispatcherPriority.Normal, new Action(() => _ = ActivateFromSecondInstanceAsync()));
+        }
+        catch (InvalidOperationException)
+        {
+            // 调度器刚好在这一刻关闭，同上一行。
+        }
+    }
 
     // 第二实例已经在退出，这里只负责把主窗口叫到前面（隐藏到托盘、最小化、被别的窗口压住都要复原）。
     private async Task ActivateFromSecondInstanceAsync()
@@ -106,9 +126,10 @@ public sealed partial class App : System.Windows.Application
             builder.Logging.ClearProviders();
             builder.Services.AddSerilog(Log.Logger, dispose: false);
             builder.Services.AddSelfClawInfrastructure(_storagePaths);
+            builder.Services.AddSelfClawWindowsPlatform();
             builder.Services.AddSelfClawDesktop(Dispatcher);
             _host = builder.Build();
-            _host.UseTickerQ(TickerQStartMode.Immediate);
+            _host.UseSelfClawAutomationScheduling();
 
             Log.Information("SelfClaw starting. LogsDirectory={LogsDirectory}", _storagePaths.LogsDirectory);
 
@@ -120,15 +141,14 @@ public sealed partial class App : System.Windows.Application
             // 保存过的自定义出口会被静默忽略（回落到本地直连）。
             await _host.Services.GetRequiredService<NetworkProxySettingsService>().GetAsync();
             var mainWindow = _host.Services.GetRequiredService<MainWindow>();
-            RegisterToastNotifications();
+            RegisterNotificationActivation(_host.Services.GetRequiredService<IHostNotificationService>());
             await _host.StartAsync();
             var systemTrayService = _host.Services.GetRequiredService<SystemTrayService>();
             systemTrayService.RegisterMainWindow(mainWindow);
             var approvals = _host.Services.GetRequiredService<DesktopToolApprovalHandler>();
             var questions = _host.Services.GetRequiredService<DesktopUserQuestionHandler>();
             _emergencyCleanup = () => { approvals.RejectAll(); questions.DismissAll(); systemTrayService.Dispose(); };
-            _host.Services.GetRequiredService<DesktopConversationActivationService>().RegisterMainWindow(mainWindow);
-            _host.Services.GetRequiredService<DesktopNotificationService>().RegisterMainWindow(mainWindow);
+            _host.Services.GetRequiredService<WpfMainWindowShellTarget>().Attach(mainWindow);
             MainWindow = mainWindow;
             mainWindow.Closing += OnMainWindowClosing;
             mainWindow.Show();
@@ -178,7 +198,7 @@ public sealed partial class App : System.Windows.Application
 
     private async Task ShutdownCoreAsync(int exitCode)
     {
-        UnregisterToastNotifications();
+        UnregisterNotificationActivation();
         using var cancellation = new CancellationTokenSource();
         try
         {
@@ -225,7 +245,7 @@ public sealed partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
-        UnregisterToastNotifications();
+        UnregisterNotificationActivation();
         UnregisterGlobalExceptionHandlers();
         if (_host is not null)
         {
@@ -353,43 +373,31 @@ public sealed partial class App : System.Windows.Application
             .CreateLogger();
     }
 
-    private void RegisterToastNotifications()
+    private void RegisterNotificationActivation(IHostNotificationService notificationService)
     {
-        if (_toastActivationRegistered)
+        if (_notificationActivationRegistered)
         {
             return;
         }
 
-        try
-        {
-            ToastNotificationManagerCompat.OnActivated += OnToastActivated;
-            _toastActivationRegistered = true;
-        }
-        catch (Exception exception)
-        {
-            Log.Warning(exception, "Failed to register Windows toast activation.");
-        }
+        _notificationService = notificationService;
+        _notificationService.Activated += OnNotificationActivated;
+        _notificationActivationRegistered = true;
     }
 
-    private void UnregisterToastNotifications()
+    private void UnregisterNotificationActivation()
     {
-        if (!_toastActivationRegistered)
+        if (!_notificationActivationRegistered || _notificationService is null)
         {
             return;
         }
 
-        try
-        {
-            ToastNotificationManagerCompat.OnActivated -= OnToastActivated;
-            _toastActivationRegistered = false;
-        }
-        catch (Exception exception)
-        {
-            Log.Warning(exception, "Failed to unregister Windows toast activation.");
-        }
+        _notificationService.Activated -= OnNotificationActivated;
+        _notificationService = null;
+        _notificationActivationRegistered = false;
     }
 
-    private async void OnToastActivated(ToastNotificationActivatedEventArgsCompat args)
+    private async void OnNotificationActivated(object? sender, HostNotificationActivation activation)
     {
         if (_host is null)
         {
@@ -399,11 +407,11 @@ public sealed partial class App : System.Windows.Application
         try
         {
             var activationService = _host.Services.GetRequiredService<DesktopNotificationActivationService>();
-            await activationService.HandleActivationAsync(args.Argument);
+            await activationService.HandleActivationAsync(activation);
         }
         catch (Exception exception)
         {
-            Log.Warning(exception, "Failed to process a Windows toast activation.");
+            Log.Warning(exception, "Failed to process a host notification activation.");
         }
     }
 }

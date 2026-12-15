@@ -1,5 +1,5 @@
 using FluentAssertions;
-using SelfClaw.Infrastructure.Network;
+using SelfClaw.Platform.Windows.Network;
 
 namespace SelfClaw.Tests.Infrastructure.Network;
 
@@ -26,5 +26,5 @@ public sealed class SystemProxyAddressReaderTests
     [InlineData("[::1]:7890", "[::1]:7890")]
     [InlineData("http=;https=", null)]
     public void Parse_accepts_only_an_address_a_proxy_variable_can_carry(string? server, string? expected)
-        => SystemProxyAddressReader.Parse(server).Should().Be(expected);
+        => WindowsSystemProxyReader.Parse(server).Should().Be(expected);
 }

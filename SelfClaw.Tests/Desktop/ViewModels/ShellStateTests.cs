@@ -87,17 +87,20 @@ public sealed class ShellStateTests
         {
             using var context = new ShellContext();
             var conversation = await context.AddConversationAsync("build");
+            var shellTarget = new NoOpShellActivationTarget();
             var activation = new SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService(context.ViewModel,
-                context.Conversations, new WebViewHostChannel(), Dispatcher.CurrentDispatcher,
+                context.Conversations, new WebViewHostChannel(), shellTarget, new WpfUiDispatcher(Dispatcher.CurrentDispatcher),
                 NullLogger<SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService>.Instance);
             var notifications = new DesktopNotificationActivationService(activation, new DesktopToolApprovalHandler(),
                 NullLogger<DesktopNotificationActivationService>.Instance);
-            var arguments = DesktopNotificationArguments.Build((DesktopNotificationArguments.ActionKey, DesktopNotificationArguments.OpenConversationAction),
-                (DesktopNotificationArguments.ConversationIdKey, conversation.Id.ToString("D")));
-            (await notifications.HandleActivationAsync(arguments)).Should().BeTrue();
+            var payload = new HostNotificationActivation(
+                HostNotificationActionKind.OpenConversation,
+                ConversationId: conversation.Id);
+            (await notifications.HandleActivationAsync(payload)).Should().BeTrue();
+            shellTarget.RestoreCalls.Should().Be(1);
             context.ViewModel.SelectedConversation?.Id.Should().Be(conversation.Id);
             await context.Conversations.DeleteConversationAsync(conversation.Id);
-            (await notifications.HandleActivationAsync(arguments)).Should().BeFalse();
+            (await notifications.HandleActivationAsync(payload)).Should().BeFalse();
         });
 
     [Fact]
