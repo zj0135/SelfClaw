@@ -6,17 +6,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Application;
+using SelfClaw.Application.Approvals;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.SystemTray;
 using SelfClaw.Desktop.Services.Terminal;
-using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Infrastructure;
@@ -146,8 +146,8 @@ public sealed partial class App : System.Windows.Application
             await _host.StartAsync();
             var systemTrayService = _host.Services.GetRequiredService<SystemTrayService>();
             systemTrayService.RegisterMainWindow(mainWindow);
-            var approvals = _host.Services.GetRequiredService<DesktopToolApprovalHandler>();
-            var questions = _host.Services.GetRequiredService<DesktopUserQuestionHandler>();
+            var approvals = _host.Services.GetRequiredService<ToolApprovalCoordinator>();
+            var questions = _host.Services.GetRequiredService<UserQuestionCoordinator>();
             _emergencyCleanup = () => { approvals.RejectAll(); questions.DismissAll(); systemTrayService.Dispose(); };
             _host.Services.GetRequiredService<WpfMainWindowShellTarget>().Attach(mainWindow);
             MainWindow = mainWindow;
@@ -232,8 +232,8 @@ public sealed partial class App : System.Windows.Application
             var services = _host.Services;
             var routing = services.GetRequiredService<WebViewMessageRouter>().StopAsync(cancellationToken);
             services.GetRequiredService<ConversationRunCoordinator>().StopAdmissions();
-            services.GetRequiredService<DesktopToolApprovalHandler>().RejectAll();
-            services.GetRequiredService<DesktopUserQuestionHandler>().DismissAll();
+            services.GetRequiredService<ToolApprovalCoordinator>().RejectAll();
+            services.GetRequiredService<UserQuestionCoordinator>().DismissAll();
             await Task.WhenAll(routing, _host.StopAsync(cancellationToken),
                 services.GetRequiredService<TerminalHostController>().DisposeAsync().AsTask(),
                 services.GetRequiredService<ConversationRunCoordinator>().StopAsync(cancellationToken));

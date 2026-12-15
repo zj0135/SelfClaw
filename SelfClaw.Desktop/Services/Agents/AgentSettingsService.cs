@@ -9,7 +9,7 @@ using SelfClaw.Desktop.Services.Agents.Definitions;
 
 namespace SelfClaw.Desktop.Services.Agents;
 
-internal sealed class AgentSettingsService
+internal sealed class AgentSettingsService : IAgentRuntimeDefinitionSource
 {
     private readonly DesktopAgentDefinitionService _agents;
     private readonly SubagentDefinitionCatalog _subagents;
@@ -31,6 +31,14 @@ internal sealed class AgentSettingsService
     public event Action? Changed;
     public long Revision => _changes.CurrentRevision;
     public IReadOnlyList<DesktopAgentDefinition> ListAgents() => _agents.LoadAll();
+
+    public AgentRuntimeDefinition? GetRuntimeDefinition(string agentId)
+    {
+        var agent = _agents.LoadAll().FirstOrDefault(item => string.Equals(item.Id, agentId, StringComparison.OrdinalIgnoreCase));
+        return agent is null ? null : new AgentRuntimeDefinition(agent.Id, agent.Name, agent.Description, agent.Mode,
+            agent.ToolPolicy, agent.PluginIds.ToArray(), agent.SkillIds.ToArray(), agent.McpServerIds.ToArray(),
+            agent.SubagentIds.ToArray(), agent.Instructions);
+    }
 
     public async Task<AgentSettingsState> GetStateAsync(CancellationToken cancellationToken)
     {

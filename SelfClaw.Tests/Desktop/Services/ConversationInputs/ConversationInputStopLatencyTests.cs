@@ -2,7 +2,7 @@ using System.Diagnostics;
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.ConversationInputs;

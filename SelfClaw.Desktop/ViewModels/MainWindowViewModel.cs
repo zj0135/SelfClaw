@@ -1,3 +1,6 @@
+using SelfClaw.Application.AgentActivity;
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
@@ -7,9 +10,6 @@ using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.AgentActivity;
-using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
 

@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,7 @@ using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Dialogs;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;

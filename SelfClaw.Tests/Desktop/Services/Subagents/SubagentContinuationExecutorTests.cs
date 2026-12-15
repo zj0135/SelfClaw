@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -7,9 +8,8 @@ using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Notifications;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Tests.TestDoubles;
 

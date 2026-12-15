@@ -1,10 +1,12 @@
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Tools;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Application.AgentActivity;
 
 namespace SelfClaw.Tests.Desktop.Services.AgentActivity;
 
@@ -13,7 +15,7 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public void ApplyEvent_projects_major_nodes_and_deduplicates_stream_deltas()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var coordinator = CreateCoordinator(handler);
         var context = CreateContext("build");
         var snapshots = new List<AgentActivitySnapshot>();
@@ -49,7 +51,7 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public async Task Approval_projection_uses_one_fifo_and_restores_the_turn_after_resolution()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var coordinator = CreateCoordinator(handler);
         var context = CreateContext("build");
         coordinator.BeginTurn(context);
@@ -79,7 +81,7 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public void Selected_conversation_wins_over_a_more_recent_background_turn()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var coordinator = CreateCoordinator(handler);
         var selected = CreateContext("selected");
         var background = CreateContext("background");
@@ -97,7 +99,7 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public void CompleteInterrupted_projects_cancellation_without_a_terminal_event()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var coordinator = CreateCoordinator(handler);
         var context = CreateContext("build");
         coordinator.BeginTurn(context);
@@ -115,7 +117,7 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public async Task Throwing_snapshot_subscriber_does_not_reject_an_approval()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var coordinator = CreateCoordinator(handler);
         coordinator.SnapshotChanged += (_, _) => throw new InvalidOperationException("UI failed");
         var request = CreateApproval(Guid.NewGuid(), "write_file", "Write file");
@@ -130,8 +132,8 @@ public sealed class AgentActivityCoordinatorTests
     [Fact]
     public async Task UserQuestion_pending_outranks_a_pending_approval_in_the_snapshot()
     {
-        var approvals = new DesktopToolApprovalHandler();
-        var questions = new DesktopUserQuestionHandler();
+        var approvals = new ToolApprovalCoordinator();
+        var questions = new UserQuestionCoordinator();
         using var coordinator = CreateCoordinator(approvals, questions);
         var context = CreateContext("build");
         coordinator.BeginTurn(context);
@@ -163,8 +165,8 @@ public sealed class AgentActivityCoordinatorTests
     }
 
     private static AgentActivityCoordinator CreateCoordinator(
-        DesktopToolApprovalHandler handler, DesktopUserQuestionHandler? questions = null)
-        => new(handler, questions ?? new DesktopUserQuestionHandler(), NullLogger<AgentActivityCoordinator>.Instance);
+        ToolApprovalCoordinator handler, UserQuestionCoordinator? questions = null)
+        => new(handler, questions ?? new UserQuestionCoordinator(), NullLogger<AgentActivityCoordinator>.Instance);
 
     private static AgentActivityContext CreateContext(string agentName)
         => new(

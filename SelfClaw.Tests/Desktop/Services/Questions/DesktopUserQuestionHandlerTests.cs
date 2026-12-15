@@ -1,3 +1,4 @@
+using SelfClaw.Application.Questions;
 using FluentAssertions;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Questions;
@@ -9,7 +10,7 @@ public sealed class DesktopUserQuestionHandlerTests
     [Fact]
     public async Task RequestAnswerAsync_completes_with_the_batch_answer_and_refuses_a_second_one()
     {
-        var handler = new DesktopUserQuestionHandler();
+        var handler = new UserQuestionCoordinator();
         var request = CreateRequest();
         UserQuestionRequest? published = null;
         var closed = new List<Guid>();
@@ -33,7 +34,7 @@ public sealed class DesktopUserQuestionHandlerTests
     [Fact]
     public async Task RequestAnswerAsync_cancellation_removes_the_pending_item()
     {
-        var handler = new DesktopUserQuestionHandler();
+        var handler = new UserQuestionCoordinator();
         using var cancellationSource = new CancellationTokenSource();
         var request = CreateRequest();
         var closed = new List<Guid>();
@@ -52,7 +53,7 @@ public sealed class DesktopUserQuestionHandlerTests
     [Fact]
     public async Task DismissAll_settles_every_pending_batch_as_skipped()
     {
-        var handler = new DesktopUserQuestionHandler();
+        var handler = new UserQuestionCoordinator();
         var first = CreateRequest();
         var second = CreateRequest();
         var firstPending = handler.RequestAnswerAsync(first);
@@ -69,7 +70,7 @@ public sealed class DesktopUserQuestionHandlerTests
     [Fact]
     public async Task RequestAnswerAsync_subscriber_failure_settles_as_skipped()
     {
-        var handler = new DesktopUserQuestionHandler();
+        var handler = new UserQuestionCoordinator();
         var request = CreateRequest();
         handler.QuestionAsked += _ => throw new InvalidOperationException("dock failed");
 
@@ -83,7 +84,7 @@ public sealed class DesktopUserQuestionHandlerTests
     [Fact]
     public async Task RequestAnswerAsync_rejects_a_duplicate_request_id()
     {
-        var handler = new DesktopUserQuestionHandler();
+        var handler = new UserQuestionCoordinator();
         var request = CreateRequest();
         var first = handler.RequestAnswerAsync(request);
 

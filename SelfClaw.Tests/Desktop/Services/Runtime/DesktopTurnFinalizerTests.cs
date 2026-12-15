@@ -3,7 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 
 namespace SelfClaw.Tests.Desktop.Services.Runtime;
 

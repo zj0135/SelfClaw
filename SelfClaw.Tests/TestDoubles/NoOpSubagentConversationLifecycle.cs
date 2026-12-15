@@ -1,4 +1,4 @@
-using SelfClaw.Desktop.Services.Subagents;
+using SelfClaw.Core.Interfaces;
 
 namespace SelfClaw.Tests.TestDoubles;
 

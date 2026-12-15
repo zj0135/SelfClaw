@@ -1,6 +1,6 @@
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 
 namespace SelfClaw.Desktop.Services.Subagents;
 

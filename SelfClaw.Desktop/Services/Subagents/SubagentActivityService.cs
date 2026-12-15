@@ -1,4 +1,4 @@
-using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Application.Approvals;
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
@@ -8,12 +8,12 @@ using SelfClaw.Desktop.Services.Subagents.Models;
 
 namespace SelfClaw.Desktop.Services.Subagents;
 
-internal sealed class SubagentActivityService : IDisposable
+internal sealed class SubagentActivityService : ISubagentActivityScopeController, IDisposable
 {
     private readonly ISubagentActivityReader _reader;
     private readonly SubagentActivityRegistry _registry;
     private readonly ISubagentStateChangeNotifier _changes;
-    private readonly DesktopToolApprovalHandler _approvals;
+    private readonly ToolApprovalCoordinator _approvals;
     private readonly SubagentActivityChangeFeed _notifications;
     private readonly SemaphoreSlim _readGate = new(1, 1);
     private readonly ConcurrentDictionary<Guid, byte> _closedParents = new();
@@ -25,13 +25,13 @@ internal sealed class SubagentActivityService : IDisposable
     private bool _disposed;
 
     public SubagentActivityService(ISubagentActivityReader reader, SubagentActivityRegistry registry,
-        ISubagentStateChangeNotifier changes, DesktopToolApprovalHandler approvals, ILogger<SubagentActivityService> logger)
+        ISubagentStateChangeNotifier changes, ToolApprovalCoordinator approvals, ILogger<SubagentActivityService> logger)
         : this(reader, registry, changes, approvals, TimeProvider.System, logger)
     {
     }
 
     internal SubagentActivityService(ISubagentActivityReader reader, SubagentActivityRegistry registry,
-        ISubagentStateChangeNotifier changes, DesktopToolApprovalHandler approvals, TimeProvider timeProvider,
+        ISubagentStateChangeNotifier changes, ToolApprovalCoordinator approvals, TimeProvider timeProvider,
         ILogger<SubagentActivityService> logger)
     {
         _reader = reader;
@@ -103,7 +103,7 @@ internal sealed class SubagentActivityService : IDisposable
         }
     }
 
-    internal void SetScopeClosed(Guid parentConversationId, bool closed)
+    public void SetScopeClosed(Guid parentConversationId, bool closed)
     {
         if (closed)
         {

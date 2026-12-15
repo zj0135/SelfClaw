@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Infrastructure.AiProviders.Models;
 using System.Runtime.CompilerServices;
 using FluentAssertions;

@@ -1,3 +1,4 @@
+using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Tools;
 using FluentAssertions;
 using SelfClaw.Core.Runtime;
@@ -11,7 +12,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [InlineData(ToolApprovalDecision.Denied)]
     public async Task RequestApprovalAsync_completes_with_the_resolved_decision(ToolApprovalDecision decision)
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var request = CreateRequest();
         ToolApprovalRequest? published = null;
         handler.ApprovalRequested += value => published = value;
@@ -28,7 +29,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [Fact]
     public async Task Supersede_wins_exactly_once_and_a_late_click_cannot_execute()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var request = CreateRequest();
         var completed = 0;
         handler.ApprovalCompleted += _ => completed++;
@@ -43,7 +44,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [Fact]
     public async Task RequestApprovalAsync_cancellation_removes_the_pending_item()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         using var cancellationSource = new CancellationTokenSource();
         var request = CreateRequest();
         var pending = handler.RequestApprovalAsync(request, cancellationSource.Token);
@@ -58,7 +59,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [Fact]
     public async Task RequestApprovalAsync_subscriber_failure_safely_rejects()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var request = CreateRequest();
         handler.ApprovalRequested += _ => throw new InvalidOperationException("UI failed");
 
@@ -69,7 +70,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [Fact]
     public async Task RejectAll_rejects_every_pending_request()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var first = handler.RequestApprovalAsync(CreateRequest());
         var second = handler.RequestApprovalAsync(CreateRequest());
 
@@ -82,7 +83,7 @@ public sealed class DesktopToolApprovalHandlerTests
     [Fact]
     public async Task RequestApprovalAsync_rejects_duplicate_execution_ids_without_disturbing_the_first_request()
     {
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var request = CreateRequest();
         var first = handler.RequestApprovalAsync(request);
 

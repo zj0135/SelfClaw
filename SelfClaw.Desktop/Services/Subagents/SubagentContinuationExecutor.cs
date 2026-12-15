@@ -1,11 +1,11 @@
-using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Application.Approvals;
 using System.IO;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 
 namespace SelfClaw.Desktop.Services.Subagents;
 
@@ -17,7 +17,7 @@ internal sealed class SubagentContinuationExecutor
     private readonly ISubagentDeliveryStore _deliveryStore;
     private readonly IAgentChatRuntime _chatRuntime;
     private readonly ConversationTurnRecorder _turnRecorder;
-    private readonly DesktopToolApprovalHandler _approvalHandler;
+    private readonly ToolApprovalCoordinator _approvalHandler;
     private readonly SubagentTaskSnapshotSerializer _snapshotSerializer;
     private readonly SubagentCompletionBatchSerializer _batchSerializer;
     private readonly ConversationRunCoordinator _runs;
@@ -30,7 +30,7 @@ internal sealed class SubagentContinuationExecutor
         ISubagentDeliveryStore deliveryStore,
         IAgentChatRuntime chatRuntime,
         ConversationTurnRecorder turnRecorder,
-        DesktopToolApprovalHandler approvalHandler,
+        ToolApprovalCoordinator approvalHandler,
         SubagentTaskSnapshotSerializer snapshotSerializer,
         SubagentCompletionBatchSerializer batchSerializer,
         ConversationRunCoordinator runs,
@@ -56,7 +56,7 @@ internal sealed class SubagentContinuationExecutor
         ISubagentDeliveryStore deliveryStore,
         IAgentChatRuntime chatRuntime,
         ConversationTurnRecorder turnRecorder,
-        DesktopToolApprovalHandler approvalHandler,
+        ToolApprovalCoordinator approvalHandler,
         SubagentTaskSnapshotSerializer snapshotSerializer,
         SubagentCompletionBatchSerializer batchSerializer,
         ConversationRunCoordinator runs,

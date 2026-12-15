@@ -1,3 +1,6 @@
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Application.Attachments;
 using SelfClaw.Application.Settings;
 using SelfClaw.Application.Workspace;
@@ -15,7 +18,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Application.AgentActivity;
 using SelfClaw.Desktop.Services.AiProviders;
 using SelfClaw.Desktop.Services.Appearance;
 using SelfClaw.Desktop.Services.Attachments;
@@ -23,7 +26,7 @@ using SelfClaw.Desktop.Services.Compression;
 using SelfClaw.Desktop.Services.Extensions;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
@@ -615,8 +618,8 @@ public sealed class WebViewMessageRouterTests
             {
                 ConversationRepository.Conversations.AddRange(conversations);
             }
-            var approvalHandler = new DesktopToolApprovalHandler();
-            var questionHandler = new DesktopUserQuestionHandler();
+            var approvalHandler = new ToolApprovalCoordinator();
+            var questionHandler = new UserQuestionCoordinator();
             _activityCoordinator = new AgentActivityCoordinator(
                 approvalHandler,
                 questionHandler,
@@ -734,7 +737,7 @@ public sealed class WebViewMessageRouterTests
 
         public WebViewHostChannel HostChannel { get; }
 
-        public DesktopUserQuestionHandler Questions { get; }
+        public UserQuestionCoordinator Questions { get; }
 
         public List<string> PostedJson { get; } = [];
 

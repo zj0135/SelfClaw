@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Windowing;
 
 namespace SelfClaw.Desktop.Services.Notifications;
@@ -9,12 +9,12 @@ namespace SelfClaw.Desktop.Services.Notifications;
 internal sealed class DesktopNotificationActivationService
 {
     private readonly DesktopConversationActivationService _activation;
-    private readonly DesktopToolApprovalHandler _approvals;
+    private readonly ToolApprovalCoordinator _approvals;
     private readonly ILogger<DesktopNotificationActivationService> _logger;
 
     public DesktopNotificationActivationService(
         DesktopConversationActivationService activation,
-        DesktopToolApprovalHandler approvals,
+        ToolApprovalCoordinator approvals,
         ILogger<DesktopNotificationActivationService> logger)
     {
         ArgumentNullException.ThrowIfNull(activation);

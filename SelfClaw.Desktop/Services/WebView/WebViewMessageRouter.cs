@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Attachments;
 using System.Text.Json;

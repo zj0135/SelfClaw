@@ -1,3 +1,6 @@
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.ConversationInputs;
@@ -10,9 +13,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Application.AgentActivity;
 using SelfClaw.Application.Workspace;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
@@ -91,7 +94,7 @@ public sealed class ShellStateTests
             var activation = new SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService(context.ViewModel,
                 context.Conversations, new WebViewHostChannel(), shellTarget, new WpfUiDispatcher(Dispatcher.CurrentDispatcher),
                 NullLogger<SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService>.Instance);
-            var notifications = new DesktopNotificationActivationService(activation, new DesktopToolApprovalHandler(),
+            var notifications = new DesktopNotificationActivationService(activation, new ToolApprovalCoordinator(),
                 NullLogger<DesktopNotificationActivationService>.Instance);
             var payload = new HostNotificationActivation(
                 HostNotificationActionKind.OpenConversation,
@@ -208,8 +211,8 @@ public sealed class ShellStateTests
             var conversations = new SqliteConversationRepository(database);
             Conversations = conversations;
             _roots = new SqliteWorkspaceRepository(database);
-            var approval = new DesktopToolApprovalHandler();
-            var questions = new DesktopUserQuestionHandler();
+            var approval = new ToolApprovalCoordinator();
+            var questions = new UserQuestionCoordinator();
             _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
             var uiDispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
             var timerFactory = new WpfUiTimerFactory(Dispatcher.CurrentDispatcher);

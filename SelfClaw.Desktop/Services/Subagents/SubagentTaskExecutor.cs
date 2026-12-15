@@ -1,11 +1,11 @@
-using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Application.Approvals;
 using System.IO;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Subagents.Models;
 
 namespace SelfClaw.Desktop.Services.Subagents;
@@ -18,7 +18,7 @@ internal sealed class SubagentTaskExecutor
     private readonly ISubagentTaskExecutionStore _taskStore;
     private readonly IAgentChatRuntime _chatRuntime;
     private readonly ConversationTurnRecorder _turnRecorder;
-    private readonly DesktopToolApprovalHandler _approvalHandler;
+    private readonly ToolApprovalCoordinator _approvalHandler;
     private readonly SubagentTaskSnapshotSerializer _snapshotSerializer;
     private readonly ISubagentTaskPreflight _preflight;
     private readonly SubagentTaskExecutionRegistry _executionRegistry;
@@ -33,7 +33,7 @@ internal sealed class SubagentTaskExecutor
         ISubagentTaskExecutionStore taskStore,
         IAgentChatRuntime chatRuntime,
         ConversationTurnRecorder turnRecorder,
-        DesktopToolApprovalHandler approvalHandler,
+        ToolApprovalCoordinator approvalHandler,
         SubagentTaskSnapshotSerializer snapshotSerializer,
         ISubagentTaskPreflight preflight,
         SubagentTaskExecutionRegistry executionRegistry,
@@ -63,7 +63,7 @@ internal sealed class SubagentTaskExecutor
         ISubagentTaskExecutionStore taskStore,
         IAgentChatRuntime chatRuntime,
         ConversationTurnRecorder turnRecorder,
-        DesktopToolApprovalHandler approvalHandler,
+        ToolApprovalCoordinator approvalHandler,
         SubagentTaskSnapshotSerializer snapshotSerializer,
         ISubagentTaskPreflight preflight,
         SubagentTaskExecutionRegistry executionRegistry,

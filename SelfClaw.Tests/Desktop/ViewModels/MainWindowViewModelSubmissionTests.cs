@@ -1,3 +1,6 @@
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
@@ -7,11 +10,11 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Application.AgentActivity;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Application.Workspace;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.ViewModels;
@@ -164,8 +167,8 @@ public sealed class MainWindowViewModelSubmissionTests
                 storageRoot,
                 Path.Combine(storageRoot, "selfclaw.db"),
                 Path.Combine(storageRoot, "secrets"));
-            var toolApprovalHandler = new DesktopToolApprovalHandler();
-            var userQuestionHandler = new DesktopUserQuestionHandler();
+            var toolApprovalHandler = new ToolApprovalCoordinator();
+            var userQuestionHandler = new UserQuestionCoordinator();
             var activityCoordinator = new AgentActivityCoordinator(
                 toolApprovalHandler,
                 userQuestionHandler,

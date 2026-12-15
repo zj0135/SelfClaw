@@ -1,13 +1,14 @@
+using SelfClaw.Application.AgentActivity;
+using SelfClaw.Application.Questions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Questions;
 
 internal sealed class UserQuestionPresenter : IDisposable
 {
-    private readonly DesktopUserQuestionHandler _handler;
+    private readonly UserQuestionCoordinator _handler;
     private readonly AgentActivityCoordinator _activity;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
@@ -16,7 +17,7 @@ internal sealed class UserQuestionPresenter : IDisposable
     private int _queued;
     private long _revision;
 
-    public UserQuestionPresenter(DesktopUserQuestionHandler handler, AgentActivityCoordinator activity,
+    public UserQuestionPresenter(UserQuestionCoordinator handler, AgentActivityCoordinator activity,
         WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
         _handler = handler;

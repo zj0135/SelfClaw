@@ -1,5 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using SelfClaw.Application.AgentActivity;
+using SelfClaw.Application.Approvals;
 using SelfClaw.Application.Attachments;
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Settings;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
@@ -33,6 +38,29 @@ public static class ApplicationServiceCollectionExtensions
         services.AddSingleton<AttachmentMaintenanceHost>();
         services.AddHostedService(serviceProvider =>
             serviceProvider.GetRequiredService<AttachmentMaintenanceHost>());
+
+        services.AddSingleton<ToolApprovalCoordinator>();
+        services.AddSingleton<UserQuestionCoordinator>();
+        services.AddSingleton<AgentActivityCoordinator>();
+        services.AddSingleton<DesktopTurnFinalizer>();
+        services.AddSingleton<ConversationTurnRecorder>();
+        services.AddSingleton<IConversationCompletionNotifier, ConversationCompletionNotifier>();
+        services.AddSingleton<ConversationInputChangeNotifier>();
+        services.AddSingleton<ConversationRunCoordinator>();
+        services.AddSingleton<ConversationTitleService>();
+        services.AddSingleton<IConversationTitleStarter>(serviceProvider =>
+            serviceProvider.GetRequiredService<ConversationTitleService>());
+        services.AddSingleton<ConversationSessionCoordinator>();
+        services.AddSingleton<ConversationTurnEngine>();
+        services.AddSingleton<ConversationInputExecutionValidator>();
+        services.AddSingleton<ConversationInputDispatcher>();
+        services.AddHostedService(serviceProvider =>
+            serviceProvider.GetRequiredService<ConversationInputDispatcher>());
+        services.AddSingleton<ConversationInputQueueService>();
+        services.AddSingleton<ConversationInputService>();
+        services.AddSingleton<IConversationInputCoordinator>(serviceProvider =>
+            serviceProvider.GetRequiredService<ConversationInputService>());
+        services.AddSingleton<ConversationDeletionService>();
 
         return services;
     }

@@ -1,4 +1,5 @@
-﻿using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Application.Approvals;
+using SelfClaw.Desktop.Services.Tools;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using FluentAssertions;
@@ -7,7 +8,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
@@ -64,7 +65,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
                 turns,
                 inputs,
                 NullLogger<ConversationTurnRecorder>.Instance),
-            new DesktopToolApprovalHandler(),
+            new ToolApprovalCoordinator(),
             new SubagentTaskSnapshotSerializer(),
             preflight,
             new SubagentTaskExecutionRegistry(),
@@ -144,7 +145,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
                 turns,
                 inputs,
                 NullLogger<ConversationTurnRecorder>.Instance),
-            new DesktopToolApprovalHandler(),
+            new ToolApprovalCoordinator(),
             new SubagentTaskSnapshotSerializer(),
             new SubagentTaskPreflight(
                 new StubAiModelCatalog(modelProfileId)
@@ -197,7 +198,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
                 turns,
                 inputs,
                 NullLogger<ConversationTurnRecorder>.Instance),
-            new DesktopToolApprovalHandler(),
+            new ToolApprovalCoordinator(),
             new SubagentTaskSnapshotSerializer(),
             new SubagentTaskPreflight(new StubAiModelCatalog()),
             new SubagentTaskExecutionRegistry(),
@@ -245,7 +246,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
                 turns,
                 inputs,
                 NullLogger<ConversationTurnRecorder>.Instance),
-            new DesktopToolApprovalHandler(),
+            new ToolApprovalCoordinator(),
             new SubagentTaskSnapshotSerializer(),
             new SubagentTaskPreflight(
                 new StubAiModelCatalog(modelProfileId)
@@ -299,7 +300,7 @@ public sealed class SubagentTaskExecutorTests : IDisposable
                 turns,
                 inputs,
                 NullLogger<ConversationTurnRecorder>.Instance),
-            new DesktopToolApprovalHandler(),
+            new ToolApprovalCoordinator(),
             new SubagentTaskSnapshotSerializer(),
             new SubagentTaskPreflight(
                 new StubAiModelCatalog(modelProfileId)

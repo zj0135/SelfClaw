@@ -1,12 +1,14 @@
 using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application.AgentActivity;
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Settings;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Services.Activities;
-using SelfClaw.Desktop.Services.AgentActivity;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.AiProviders;
@@ -22,15 +24,12 @@ using SelfClaw.Desktop.Services.ImageGeneration;
 using SelfClaw.Desktop.Services.Network;
 using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.Runtime.Abstractions;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Desktop.Services.SystemTray;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Desktop.Services.Usage;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
@@ -53,9 +52,6 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<SubagentDefinitionCatalog>();
         services.AddSingleton<ISubagentDefinitionCatalog>(services =>
             services.GetRequiredService<SubagentDefinitionCatalog>());
-        services.AddSingleton<DesktopToolApprovalHandler>();
-        services.AddSingleton<DesktopUserQuestionHandler>();
-        services.AddSingleton<AgentActivityCoordinator>();
         services.AddSingleton<WpfMainWindowShellTarget>();
         services.AddSingleton<IMainWindowVisibilitySource>(services =>
             services.GetRequiredService<WpfMainWindowShellTarget>());
@@ -65,14 +61,14 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<DesktopConversationActivationService>();
         services.AddSingleton<ToolApprovalPresenter>();
         services.AddSingleton<UserQuestionPresenter>();
-        services.AddSingleton<DesktopTurnFinalizer>();
-        services.AddSingleton<ConversationTurnRecorder>();
         services.AddSingleton<SubagentTaskSnapshotSerializer>();
         services.AddSingleton<SubagentCompletionBatchSerializer>();
         services.AddSingleton<SubagentTaskWakeSignal>();
         services.AddSingleton<SubagentTaskExecutionRegistry>();
         services.AddSingleton<SubagentActivityRegistry>();
         services.AddSingleton<SubagentActivityService>();
+        services.AddSingleton<ISubagentActivityScopeController>(services =>
+            services.GetRequiredService<SubagentActivityService>());
         services.AddSingleton<SubagentTaskCoordinator>();
         services.AddSingleton<ISubagentTaskCoordinator>(services =>
             services.GetRequiredService<SubagentTaskCoordinator>());
@@ -87,24 +83,8 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<SubagentDeliveryDispatcher>();
         services.AddHostedService(services =>
             services.GetRequiredService<SubagentDeliveryDispatcher>());
-        services.AddSingleton<IConversationCompletionNotifier, ConversationCompletionNotifier>();
-        services.AddSingleton<ConversationRunCoordinator>();
-        services.AddSingleton<ConversationTitleService>();
-        services.AddSingleton<IConversationTitleStarter>(services =>
-            services.GetRequiredService<ConversationTitleService>());
-        services.AddSingleton<ConversationTurnEngine>();
-        services.AddSingleton<ConversationInputChangeNotifier>();
-        services.AddSingleton<ConversationInputExecutionValidator>();
-        services.AddSingleton<ConversationInputDispatcher>();
-        services.AddSingleton<ConversationInputQueueService>();
-        services.AddSingleton<ConversationInputService>();
-        services.AddSingleton<IConversationInputCoordinator>(services =>
-            services.GetRequiredService<ConversationInputService>());
         services.AddSingleton<ConversationInputPublisher>();
         services.AddSingleton<ConversationInputBridge>();
-        services.AddHostedService(services =>
-            services.GetRequiredService<ConversationInputDispatcher>());
-        services.AddSingleton<ConversationDeletionService>();
         services.AddSingleton<TranscriptProjection>();
         services.AddSingleton<WebViewHostChannel>();
         services.AddSingleton<TranscriptDelivery>();
@@ -123,7 +103,6 @@ internal static class DesktopServiceRegistration
             services.GetRequiredService<IUiTimerFactory>()));
         services.AddSingleton<ITranscriptChangeSink>(services =>
             services.GetRequiredService<TranscriptPublisher>());
-        services.AddSingleton<ConversationSessionCoordinator>();
         services.AddSingleton(services => new TerminalHostController(
             services.GetRequiredService<ITerminalSessionFactory>(),
             services.GetRequiredService<WebViewHostChannel>(),
@@ -139,6 +118,8 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<AiProviderSettingsBridge>();
         services.AddSingleton<ExtensionSettingsBridge>();
         services.AddSingleton<AgentSettingsService>();
+        services.AddSingleton<IAgentRuntimeDefinitionSource>(services =>
+            services.GetRequiredService<AgentSettingsService>());
         services.AddSingleton<AgentSettingsBridge>();
         services.AddSingleton<AutomationBridge>();
         services.AddSingleton<UsageStatisticsBridge>();

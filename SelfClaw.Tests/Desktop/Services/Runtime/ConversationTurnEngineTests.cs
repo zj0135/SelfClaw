@@ -1,3 +1,6 @@
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Questions;
+using SelfClaw.Application.Approvals;
 using System.Runtime.CompilerServices;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -5,13 +8,11 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.AgentActivity;
+using SelfClaw.Application.AgentActivity;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Questions;
-using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.Runtime.Abstractions;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Tools;
-using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;
 
@@ -242,8 +243,8 @@ public sealed class ConversationTurnEngineTests
             Runs = new(Inputs, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(),
                 NullLogger<ConversationRunCoordinator>.Instance);
             Sessions = new(Repository, Turns, new EmptyConversationCompactionRepository(), Runs, new SilentSink());
-            var approval = new DesktopToolApprovalHandler();
-            var questions = new DesktopUserQuestionHandler();
+            var approval = new ToolApprovalCoordinator();
+            var questions = new UserQuestionCoordinator();
             _activity = new(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
             Engine = new(Turns, new(Turns, NullLogger<DesktopTurnFinalizer>.Instance),
                 new(Repository, Turns, Inputs, NullLogger<ConversationTurnRecorder>.Instance), runtime,

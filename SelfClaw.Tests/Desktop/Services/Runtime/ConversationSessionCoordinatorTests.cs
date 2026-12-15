@@ -1,11 +1,11 @@
+using SelfClaw.Application.ConversationInputs;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.Runtime;
-using SelfClaw.Desktop.Services.Transcript.Abstractions;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Runtime;

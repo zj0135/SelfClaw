@@ -1,6 +1,5 @@
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Transcript.Views;
-using SelfClaw.Desktop.Services.Transcript.Abstractions;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Transcript;

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.WebView;

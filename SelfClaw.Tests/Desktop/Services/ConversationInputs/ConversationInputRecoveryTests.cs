@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using SelfClaw.Core.Models;

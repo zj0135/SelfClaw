@@ -1,3 +1,4 @@
+using SelfClaw.Application.Approvals;
 using FluentAssertions;
 using Microsoft.Extensions.AI;
 using SelfClaw.Core.Interfaces;
@@ -38,7 +39,7 @@ public sealed class DirectToolInvokerSteerTests
     public async Task A_steer_claim_while_approval_waits_revokes_the_pending_approval_and_a_late_click_fails()
     {
         var steering = new FakeSteering();
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.ApprovalRequested += _ => requested.TrySetResult();
         var executions = new ExecutionCounter();
@@ -63,7 +64,7 @@ public sealed class DirectToolInvokerSteerTests
     public async Task A_failed_steer_claim_does_not_close_the_pending_approval()
     {
         var steering = new FakeSteering();
-        var handler = new DesktopToolApprovalHandler();
+        var handler = new ToolApprovalCoordinator();
         var requested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         handler.ApprovalRequested += _ => requested.TrySetResult();
         var executions = new ExecutionCounter();

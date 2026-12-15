@@ -1,9 +1,10 @@
+using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Core.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Runtime;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Subagents;
 using SelfClaw.Desktop.Services.Subagents.Models;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
@@ -33,7 +34,7 @@ internal sealed class SubagentActivityTestContext : IDisposable
         Store = new InterceptingSubagentExecutionStore(Tasks);
         Registry = new SubagentActivityRegistry(Changes);
         Reader = new CountingSubagentActivityReader(new SqliteSubagentActivityReader(Database));
-        Approvals = new DesktopToolApprovalHandler();
+        Approvals = new ToolApprovalCoordinator();
         Service = new SubagentActivityService(Reader, Registry, Changes, Approvals, NullLogger<SubagentActivityService>.Instance);
         Recorder = new ConversationTurnRecorder(Conversations, Turns, Inputs, NullLogger<ConversationTurnRecorder>.Instance);
     }
@@ -48,7 +49,7 @@ internal sealed class SubagentActivityTestContext : IDisposable
     internal InterceptingSubagentExecutionStore Store { get; }
     internal SubagentActivityRegistry Registry { get; }
     internal CountingSubagentActivityReader Reader { get; }
-    internal DesktopToolApprovalHandler Approvals { get; }
+    internal ToolApprovalCoordinator Approvals { get; }
     internal SubagentActivityService Service { get; }
     internal ConversationTurnRecorder Recorder { get; }
     internal SubagentTaskExecutionRegistry Executions { get; } = new();

@@ -1,3 +1,4 @@
+using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.ConversationInputs;
 
