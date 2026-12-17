@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfClaw.Application.Automation;
 using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -315,7 +316,7 @@ public sealed class AutomationBridgeTests : IDisposable
             notifier,
             cancellations,
             NullLogger<AutomationTaskService>.Instance);
-        var bridge = new AutomationBridge(
+        var workbench = new AutomationWorkbenchService(
             taskStore,
             runStore,
             taskService,
@@ -327,7 +328,9 @@ public sealed class AutomationBridgeTests : IDisposable
             turns,
             compactions,
             new SqliteUsageStatisticsReader(database),
-            new DesktopSettingsJsonStore(paths),
+            new DesktopSettingsJsonStore(paths));
+        var bridge = new AutomationBridge(
+            workbench,
             paths,
             new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(),
             new ImmediateUiDispatcher(),

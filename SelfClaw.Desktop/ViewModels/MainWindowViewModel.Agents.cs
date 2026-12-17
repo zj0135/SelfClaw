@@ -1,4 +1,4 @@
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 

@@ -1,7 +1,7 @@
 using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Activities.Models;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Runtime;

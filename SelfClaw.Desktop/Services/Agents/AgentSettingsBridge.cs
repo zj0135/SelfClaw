@@ -1,5 +1,6 @@
-using SelfClaw.Desktop.Services.Agents.Models;
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents;
+using SelfClaw.Application.Agents.Definitions;
+using SelfClaw.Application.Agents.Models;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using SelfClaw.Core.Interfaces;

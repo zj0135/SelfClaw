@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
-using SelfClaw.Application.Settings;
+using SelfClaw.Application.Automation;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
@@ -12,30 +12,15 @@ using SelfClaw.Desktop.Services.WebView;
 namespace SelfClaw.Desktop.Services.Automation;
 
 /// <summary>
-/// WebView bridge for the automation module. It parses and serializes the wire protocol; validation,
-/// persistence side effects and history reclamation are delegated to <see cref="IAutomationTaskService"/>,
-/// and scheduling side effects to <see cref="AutomationSchedulerHost"/> so TickerQ stays rebuildable from
-/// the task table.
+/// Thin WebView protocol adapter for <c>automation/*</c>. Business orchestration lives in
+/// <see cref="AutomationWorkbenchService"/>; history transcript projection stays here until Phase 5a
+/// introduces <c>ITranscriptProjectionFactory</c>.
 /// </summary>
 internal sealed class AutomationBridge : IDisposable
 {
     private const string MessagePrefix = "automation/";
-    private const string SettingsNodeName = "automation";
 
-    private static readonly JsonSerializerOptions SettingsJsonOptions = new(JsonSerializerDefaults.Web);
-
-    private readonly IAutomationTaskStore _taskStore;
-    private readonly IAutomationRunStore _runStore;
-    private readonly IAutomationTaskService _taskService;
-    private readonly IAutomationScheduleCalculator _calculator;
-    private readonly AutomationSchedulerHost _scheduler;
-    private readonly AutomationChangeNotifier _notifier;
-    private readonly AutomationRunCancellationRegistry _cancellations;
-    private readonly IConversationRepository _conversations;
-    private readonly IConversationTurnRepository _turns;
-    private readonly IConversationCompactionRepository _compactions;
-    private readonly IUsageStatisticsReader _usage;
-    private readonly DesktopSettingsJsonStore _settingsStore;
+    private readonly AutomationWorkbenchService _workbench;
     private readonly TranscriptProjection _transcriptProjection;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
@@ -43,46 +28,30 @@ internal sealed class AutomationBridge : IDisposable
     private bool _disposed;
 
     public AutomationBridge(
-        IAutomationTaskStore taskStore,
-        IAutomationRunStore runStore,
-        IAutomationTaskService taskService,
-        IAutomationScheduleCalculator calculator,
-        AutomationSchedulerHost scheduler,
-        AutomationChangeNotifier notifier,
-        AutomationRunCancellationRegistry cancellations,
-        IConversationRepository conversations,
-        IConversationTurnRepository turns,
-        IConversationCompactionRepository compactions,
-        IUsageStatisticsReader usage,
-        DesktopSettingsJsonStore settingsStore,
+        AutomationWorkbenchService workbench,
         StoragePaths storagePaths,
         WebViewHostChannel channel,
         IUiDispatcher dispatcher,
         ILogger<AutomationBridge> logger)
     {
-        _taskStore = taskStore;
-        _runStore = runStore;
-        _taskService = taskService;
-        _calculator = calculator;
-        _scheduler = scheduler;
-        _notifier = notifier;
-        _cancellations = cancellations;
-        _conversations = conversations;
-        _turns = turns;
-        _compactions = compactions;
-        _usage = usage;
-        _settingsStore = settingsStore;
+        ArgumentNullException.ThrowIfNull(workbench);
+        ArgumentNullException.ThrowIfNull(storagePaths);
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+        ArgumentNullException.ThrowIfNull(logger);
+
+        _workbench = workbench;
         _transcriptProjection = new TranscriptProjection(storagePaths);
         _channel = channel;
         _dispatcher = dispatcher;
         _logger = logger;
-        _notifier.Changed += OnChanged;
+        _workbench.Changed += OnChanged;
     }
 
     public void Dispose()
     {
         _disposed = true;
-        _notifier.Changed -= OnChanged;
+        _workbench.Changed -= OnChanged;
     }
 
     public async Task<object?> TryHandleAsync(
@@ -118,7 +87,7 @@ internal sealed class AutomationBridge : IDisposable
                 _ => Failure(type, requestId, "Unsupported", $"Unsupported automation message '{type}'.")
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -153,16 +122,14 @@ internal sealed class AutomationBridge : IDisposable
 
     private async Task<object> ListTasksAsync(string type, string? requestId, CancellationToken cancellationToken)
     {
-        var tasks = await _taskStore.ListAsync(cancellationToken).ConfigureAwait(false);
-        var usage = await _taskService.GetHistoryUsageAsync(cancellationToken).ConfigureAwait(false);
-        var bytesByTask = usage.Tasks.ToDictionary(item => item.TaskId, item => item.Bytes);
+        var result = await _workbench.ListTasksAsync(cancellationToken).ConfigureAwait(false);
         return new
         {
             type,
             requestId,
             ok = true,
-            tasks = tasks.Select(task => ToTask(task, bytesByTask.GetValueOrDefault(task.Id))).ToArray(),
-            historyBytes = usage.TotalBytes
+            tasks = result.Tasks.Select(item => ToTask(item.Task, item.HistoryBytes)).ToArray(),
+            historyBytes = result.HistoryBytes
         };
     }
 
@@ -177,132 +144,8 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.InvalidSchedule, "A valid fromUtc/toUtc range is required.");
         }
 
-        var now = DateTimeOffset.UtcNow;
-        var limit = AutomationDefaults.ProjectionLimit;
-        var tasks = await _taskStore.ListAsync(cancellationToken).ConfigureAwait(false);
-        var tasksById = tasks.ToDictionary(task => task.Id);
-        var allRuns = await _runStore.ListAsync(null, limit, cancellationToken).ConfigureAwait(false);
-        var runsByTask = allRuns.GroupBy(run => run.TaskId)
-            .ToDictionary(group => group.Key, group => (IReadOnlyList<AutomationRunRecord>)group.ToArray());
-
-        var events = new List<AutomationCalendarEvent>();
-        var truncated = false;
-
-        foreach (var run in allRuns)
-        {
-            var atUtc = run.CompletedAtUtc ?? run.StartedAtUtc ?? run.CreatedAtUtc;
-            if (atUtc < fromUtc || atUtc > toUtc)
-            {
-                continue;
-            }
-
-            events.Add(new AutomationCalendarEvent(
-                "run",
-                run.TaskId,
-                atUtc,
-                false,
-                tasksById.TryGetValue(run.TaskId, out var task) ? task.Title : "自动化任务",
-                RunId: run.Id,
-                Status: RunStatusWire(run.Status),
-                DurationMs: DurationMs(run)));
-        }
-
-        foreach (var task in tasks)
-        {
-            if (events.Count >= limit)
-            {
-                truncated = true;
-                break;
-            }
-
-            if (task.IsEnabled && task.Kind != AutomationTaskKind.None)
-            {
-                runsByTask.TryGetValue(task.Id, out var taskRuns);
-                taskRuns ??= [];
-
-                foreach (var atUtc in _calculator.ProjectOccurrences(task.Kind, task.Schedule, fromUtc, toUtc, limit - events.Count))
-                {
-                    if (IsOccurrenceAlreadyExecuted(task, atUtc, taskRuns, now))
-                    {
-                        continue;
-                    }
-
-                    events.Add(new AutomationCalendarEvent("projected", task.Id, atUtc, false, task.Title, TaskKind: TaskKindWire(task.Kind)));
-                }
-
-                continue;
-            }
-
-            if (task.Kind == AutomationTaskKind.None && task.DueAtUtc is DateTimeOffset due &&
-                (due >= fromUtc && due <= toUtc || due < now))
-            {
-                events.Add(new AutomationCalendarEvent(
-                    "todo",
-                    task.Id,
-                    due,
-                    true,
-                    task.Title,
-                    Status: task.Status == AutomationTaskStatus.Done ? "done" : "open",
-                    IsOverdue: task.Status == AutomationTaskStatus.Open && due < now,
-                    TaskKind: "none"));
-            }
-        }
-
-        events.Sort((left, right) => left.AtUtc.CompareTo(right.AtUtc));
-        if (events.Count > limit)
-        {
-            events.RemoveRange(limit, events.Count - limit);
-            truncated = true;
-        }
-
-        return new { type, requestId, ok = true, events = events.ToArray(), truncated };
-    }
-
-    private static bool IsOccurrenceAlreadyExecuted(
-        AutomationTaskRecord task,
-        DateTimeOffset atUtc,
-        IReadOnlyList<AutomationRunRecord> taskRuns,
-        DateTimeOffset now)
-    {
-        if (atUtc < task.CreatedAtUtc.AddSeconds(-30))
-        {
-            return true;
-        }
-
-        foreach (var run in taskRuns)
-        {
-            if (run.ScheduledForUtc is DateTimeOffset scheduled &&
-                Math.Abs((scheduled - atUtc).TotalSeconds) < 60)
-            {
-                return true;
-            }
-
-            var runAtUtc = run.CompletedAtUtc ?? run.StartedAtUtc ?? run.CreatedAtUtc;
-            if (Math.Abs((runAtUtc - atUtc).TotalSeconds) < 60)
-            {
-                return true;
-            }
-        }
-
-        if (task.Kind == AutomationTaskKind.Once)
-        {
-            if (task.Status == AutomationTaskStatus.Done)
-            {
-                return true;
-            }
-
-            if (taskRuns.Count > 0 && atUtc <= now)
-            {
-                return true;
-            }
-        }
-
-        if (task.Kind != AutomationTaskKind.Once && atUtc < now.AddMinutes(-5))
-        {
-            return true;
-        }
-
-        return false;
+        var result = await _workbench.ListCalendarAsync(fromUtc, toUtc, cancellationToken).ConfigureAwait(false);
+        return new { type, requestId, ok = true, events = result.Events, truncated = result.Truncated };
     }
 
     private async Task<object> ListRunsAsync(
@@ -312,13 +155,22 @@ internal sealed class AutomationBridge : IDisposable
         CancellationToken cancellationToken)
     {
         var taskId = ReadOptionalGuid(payload, "taskId");
-        var status = ReadOptionalString(payload, "status");
-        var limit = Math.Clamp(ReadOptionalInt32(payload, "limit") ?? 100, 1, AutomationDefaults.ProjectionLimit);
-        var runs = await _runStore.ListAsync(taskId, limit, cancellationToken).ConfigureAwait(false);
-        var projected = status is null
-            ? runs
-            : runs.Where(run => RunStatusWire(run.Status) == status).ToArray();
-        return new { type, requestId, ok = true, runs = projected.Select(ToRun).ToArray() };
+        var statusWire = ReadOptionalString(payload, "status");
+        var limit = ReadOptionalInt32(payload, "limit");
+
+        AutomationRunStatus? status = null;
+        if (statusWire is not null)
+        {
+            if (!TryParseRunStatus(statusWire, out var parsed))
+            {
+                return new { type, requestId, ok = true, runs = Array.Empty<object>() };
+            }
+
+            status = parsed;
+        }
+
+        var runs = await _workbench.ListRunsAsync(taskId, status, limit, cancellationToken).ConfigureAwait(false);
+        return new { type, requestId, ok = true, runs = runs.Select(ToRun).ToArray() };
     }
 
     private async Task<object> GetRunAsync(
@@ -332,26 +184,21 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownRun, "runId is required.");
         }
 
-        var run = await _runStore.GetAsync(runId, cancellationToken).ConfigureAwait(false);
-        if (run is null)
+        var detail = await _workbench.GetRunDetailAsync(runId, cancellationToken).ConfigureAwait(false);
+        if (detail is null)
         {
             return Failure(type, requestId, AutomationErrorCodes.UnknownRun, "The automation run no longer exists.");
         }
 
-        var task = await _taskStore.GetAsync(run.TaskId, cancellationToken).ConfigureAwait(false);
-        var transcript = await BuildTranscriptAsync(run, cancellationToken).ConfigureAwait(false);
-        var usage = run.ConversationId is Guid conversationId
-            ? await _usage.GetConversationUsageAsync(conversationId, cancellationToken).ConfigureAwait(false)
-            : null;
         return new
         {
             type,
             requestId,
             ok = true,
-            run = ToRun(run),
-            task = task is null ? null : ToTask(task),
-            transcript,
-            usage = ToUsage(usage)
+            run = ToRun(detail.Run),
+            task = detail.Task is null ? null : ToTask(detail.Task),
+            transcript = ProjectTranscript(detail.TranscriptData),
+            usage = ToUsage(detail.Usage)
         };
     }
 
@@ -366,48 +213,37 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, "InvalidTask", "task is required.");
         }
 
-        var requestedId = ReadOptionalGuid(element, "id");
-        var existing = requestedId is Guid id
-            ? await _taskStore.GetAsync(id, cancellationToken).ConfigureAwait(false)
-            : null;
-        var title = (ReadOptionalString(element, "title") ?? existing?.Title ?? string.Empty).Trim();
-        var kind = ReadTaskKind(element);
-        var prompt = ReadOptionalString(element, "prompt");
-        var schedule = ReadSchedule(element);
-        var isEnabled = ReadOptionalBoolean(element, "isEnabled") ?? existing?.IsEnabled ?? true;
-        var now = DateTimeOffset.UtcNow;
-        var status = ReadTaskStatus(element) ?? existing?.Status ?? AutomationTaskStatus.Open;
-        var task = new AutomationTaskRecord(
-            existing?.Id ?? requestedId ?? Guid.NewGuid(),
-            title,
-            ReadOptionalString(element, "notes") ?? existing?.Notes ?? string.Empty,
-            kind,
-            kind == AutomationTaskKind.None ? null : schedule,
-            existing?.NextRunAtUtc,
-            prompt,
-            ReadOptionalString(element, "instructions") ?? existing?.Instructions ?? string.Empty,
-            ReadOptionalString(element, "toolPolicy") ?? existing?.ToolPolicy ?? "system",
-            ReadStringArray(element, "pluginIds") ?? existing?.PluginIds ?? [],
-            ReadStringArray(element, "skillIds") ?? existing?.SkillIds ?? [],
-            ReadStringArray(element, "mcpServerIds") ?? existing?.McpServerIds ?? [],
-            ReadGuidNode(element, "modelProfileId", existing?.ModelProfileId),
-            ReadGuidNode(element, "workspaceRootId", existing?.WorkspaceRootId),
-            existing?.ToolPermissionMode ?? ToolPermissionMode.RequireApproval,
-            status,
-            status == AutomationTaskStatus.Done
-                ? ReadOptionalUtc(element, "completedAtUtc") ?? existing?.CompletedAtUtc ?? now
-                : null,
-            prompt is null ? ReadOptionalUtc(element, "dueAtUtc") ?? existing?.DueAtUtc : null,
-            isEnabled,
-            existing?.LastRunAtUtc,
-            existing?.LastRunStatus,
-            existing?.CreatedAtUtc ?? now,
-            now);
+        var hasModelProfileId = element.TryGetProperty("modelProfileId", out _);
+        var hasWorkspaceRootId = element.TryGetProperty("workspaceRootId", out _);
+        var command = new AutomationTaskUpsertCommand(
+            ReadOptionalGuid(element, "id"),
+            ReadOptionalString(element, "title"),
+            ReadOptionalString(element, "notes"),
+            ReadTaskKind(element),
+            ReadSchedule(element),
+            ReadOptionalString(element, "prompt"),
+            ReadOptionalString(element, "instructions"),
+            ReadOptionalString(element, "toolPolicy"),
+            ReadStringArray(element, "pluginIds"),
+            ReadStringArray(element, "skillIds"),
+            ReadStringArray(element, "mcpServerIds"),
+            hasModelProfileId,
+            hasModelProfileId ? ReadOptionalGuid(element, "modelProfileId") : null,
+            hasWorkspaceRootId,
+            hasWorkspaceRootId ? ReadOptionalGuid(element, "workspaceRootId") : null,
+            ReadTaskStatus(element),
+            ReadOptionalUtc(element, "completedAtUtc"),
+            ReadOptionalUtc(element, "dueAtUtc"),
+            ReadOptionalBoolean(element, "isEnabled"));
 
-        var result = await _taskService.SaveAsync(task, cancellationToken).ConfigureAwait(false);
+        var result = await _workbench.SaveTaskAsync(command, cancellationToken).ConfigureAwait(false);
         if (result.Task is not { } saved)
         {
-            return Failure(type, requestId, result.ErrorCode ?? AutomationErrorCodes.InvalidSchedule, result.ErrorMessage ?? ScheduleMessage(result.ErrorCode));
+            return Failure(
+                type,
+                requestId,
+                result.ErrorCode ?? AutomationErrorCodes.InvalidSchedule,
+                result.ErrorMessage ?? AutomationWorkbenchService.DescribeScheduleError(result.ErrorCode));
         }
 
         return new
@@ -422,18 +258,10 @@ internal sealed class AutomationBridge : IDisposable
 
     private object PreviewSchedule(string type, string? requestId, JsonElement payload)
     {
-        var kind = ReadTaskKind(payload);
-        if (kind == AutomationTaskKind.None)
-        {
-            return new { type, requestId, ok = true, nextRunAtUtc = (string?)null };
-        }
-
-        if (!_calculator.TryComputeNextRun(kind, ReadSchedule(payload), DateTimeOffset.UtcNow, out var nextRunAtUtc, out var errorCode))
-        {
-            return Failure(type, requestId, errorCode ?? AutomationErrorCodes.InvalidSchedule, ScheduleMessage(errorCode));
-        }
-
-        return new { type, requestId, ok = true, nextRunAtUtc = nextRunAtUtc?.ToString("O") };
+        var result = _workbench.PreviewSchedule(ReadTaskKind(payload), ReadSchedule(payload));
+        return result.Ok
+            ? new { type, requestId, ok = true, nextRunAtUtc = result.NextRunAtUtc?.ToString("O") }
+            : Failure(type, requestId, result.ErrorCode ?? AutomationErrorCodes.InvalidSchedule, result.ErrorMessage ?? "触发器配置无效。");
     }
 
     private async Task<object> SetTaskEnabledAsync(
@@ -448,7 +276,7 @@ internal sealed class AutomationBridge : IDisposable
         }
 
         var isEnabled = ReadRequiredBoolean(payload, "isEnabled");
-        var saved = await _taskService.SetEnabledAsync(taskId, isEnabled, cancellationToken).ConfigureAwait(false);
+        var saved = await _workbench.SetTaskEnabledAsync(taskId, isEnabled, cancellationToken).ConfigureAwait(false);
         if (saved is null)
         {
             return Failure(type, requestId, AutomationErrorCodes.UnknownTask, "The automation task no longer exists.");
@@ -468,7 +296,7 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownTask, "taskId is required.");
         }
 
-        var run = await _scheduler.TryStartManualRunAsync(taskId, cancellationToken).ConfigureAwait(false);
+        var run = await _workbench.RunTaskNowAsync(taskId, cancellationToken).ConfigureAwait(false);
         if (run is null)
         {
             return Failure(type, requestId, AutomationErrorCodes.UnknownTask, "该任务不存在或没有提示词。");
@@ -493,18 +321,12 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownRun, "runId is required.");
         }
 
-        var run = await _runStore.GetAsync(runId, cancellationToken).ConfigureAwait(false);
-        if (run is null)
+        var current = await _workbench.CancelRunAsync(runId, cancellationToken).ConfigureAwait(false);
+        if (current is null)
         {
             return Failure(type, requestId, AutomationErrorCodes.UnknownRun, "The automation run no longer exists.");
         }
 
-        if (run.Status is AutomationRunStatus.Queued or AutomationRunStatus.Running)
-        {
-            _cancellations.CancelRun(runId);
-        }
-
-        var current = await _runStore.GetAsync(runId, cancellationToken).ConfigureAwait(false) ?? run;
         return new { type, requestId, ok = true, run = ToRun(current) };
     }
 
@@ -519,9 +341,7 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownRun, "runId is required.");
         }
 
-        var result = await _taskService
-            .ReclaimHistoryAsync(AutomationHistoryReclaimMode.Run, null, runId, cancellationToken)
-            .ConfigureAwait(false);
+        var result = await _workbench.DeleteRunAsync(runId, cancellationToken).ConfigureAwait(false);
         return ReclaimResponse(type, requestId, result);
     }
 
@@ -536,24 +356,15 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownTask, "taskId is required.");
         }
 
-        var result = await _taskService
-            .ReclaimHistoryAsync(AutomationHistoryReclaimMode.TaskHistory, taskId, null, cancellationToken)
-            .ConfigureAwait(false);
+        var result = await _workbench.ClearTaskHistoryAsync(taskId, cancellationToken).ConfigureAwait(false);
         return ReclaimResponse(type, requestId, result);
     }
 
     private async Task<object> ClearHistoryAsync(string type, string? requestId, CancellationToken cancellationToken)
     {
-        var result = await _taskService
-            .ReclaimHistoryAsync(AutomationHistoryReclaimMode.AllHistory, null, null, cancellationToken)
-            .ConfigureAwait(false);
+        var result = await _workbench.ClearAllHistoryAsync(cancellationToken).ConfigureAwait(false);
         return ReclaimResponse(type, requestId, result);
     }
-
-    private static object ReclaimResponse(string type, string? requestId, AutomationHistoryReclaimResult result)
-        => result.ErrorCode is null
-            ? new { type, requestId, ok = true, deleted = result.DeletedRuns }
-            : new { type, requestId, ok = false, deleted = result.DeletedRuns, errorCode = result.ErrorCode, errorMessage = result.ErrorMessage };
 
     private async Task<object> DeleteTaskAsync(
         string type,
@@ -566,7 +377,7 @@ internal sealed class AutomationBridge : IDisposable
             return Failure(type, requestId, AutomationErrorCodes.UnknownTask, "taskId is required.");
         }
 
-        var result = await _taskService.DeleteAsync(taskId, cancellationToken).ConfigureAwait(false);
+        var result = await _workbench.DeleteTaskAsync(taskId, cancellationToken).ConfigureAwait(false);
         return result.Deleted
             ? new { type, requestId, ok = true }
             : Failure(type, requestId, result.ErrorCode ?? AutomationErrorCodes.UnknownTask, result.ErrorMessage ?? "删除任务失败。");
@@ -574,7 +385,7 @@ internal sealed class AutomationBridge : IDisposable
 
     private async Task<object> GetSettingsAsync(string type, string? requestId, CancellationToken cancellationToken)
     {
-        var settings = await ReadSettingsAsync(cancellationToken).ConfigureAwait(false);
+        var settings = await _workbench.GetSettingsAsync(cancellationToken).ConfigureAwait(false);
         return new { type, requestId, ok = true, settings = ToSettings(settings) };
     }
 
@@ -584,42 +395,27 @@ internal sealed class AutomationBridge : IDisposable
         JsonElement payload,
         CancellationToken cancellationToken)
     {
-        var settings = new AutomationSettings(ReadOptionalBoolean(payload, "notifyOnSuccess") ?? false);
-        await _settingsStore.WriteNodeAsync(SettingsNodeName, settings, SettingsJsonOptions, cancellationToken).ConfigureAwait(false);
+        var settings = await _workbench
+            .SaveSettingsAsync(new AutomationSettings(ReadOptionalBoolean(payload, "notifyOnSuccess") ?? false), cancellationToken)
+            .ConfigureAwait(false);
         return new { type, requestId, ok = true, settings = ToSettings(settings) };
     }
 
-    private async Task<AutomationSettings> ReadSettingsAsync(CancellationToken cancellationToken)
-        => await _settingsStore.ReadNodeAsync<AutomationSettings>(SettingsNodeName, SettingsJsonOptions, cancellationToken)
-            .ConfigureAwait(false) ?? new AutomationSettings();
-
-    private async Task<object> BuildTranscriptAsync(AutomationRunRecord run, CancellationToken cancellationToken)
+    private object ProjectTranscript(AutomationRunTranscriptData? transcriptData)
     {
-        if (run.ConversationId is not Guid conversationId)
+        if (transcriptData is null)
         {
             return new { items = Array.Empty<TranscriptRenderItem>() };
         }
 
-        var conversation = await _conversations.GetConversationAsync(conversationId, cancellationToken).ConfigureAwait(false);
-        IReadOnlyList<MessageRecord> messages = conversation is null
-            ? []
-            : await _conversations.ListMessagesAsync(conversationId, cancellationToken).ConfigureAwait(false);
-        if (conversation is null || messages.Count == 0)
-        {
-            return new { items = Array.Empty<TranscriptRenderItem>() };
-        }
-
-        var turns = await _turns.ListTurnsAsync(conversationId, cancellationToken).ConfigureAwait(false);
-        var toolRuns = await _conversations.ListToolExecutionsAsync(conversationId, cancellationToken).ConfigureAwait(false);
-        var compactions = await _compactions.ListAsync(conversationId, cancellationToken).ConfigureAwait(false);
         _transcriptProjection.Invalidate();
         var state = _transcriptProjection.Build(new TranscriptProjectionRequest(
-            messages,
-            turns,
-            toolRuns,
-            [conversation],
+            transcriptData.Messages,
+            transcriptData.Turns,
+            transcriptData.ToolRuns,
+            [transcriptData.Conversation],
             [],
-            conversationId,
+            transcriptData.Conversation.Id,
             AutoScroll: false,
             IsBusy: false,
             ActivityText: null,
@@ -628,9 +424,14 @@ internal sealed class AutomationBridge : IDisposable
             SelectedAgentName: string.Empty,
             CapabilityRevision: 0,
             ToolPermissionMode: "fullAccess",
-            Compactions: compactions));
+            Compactions: transcriptData.Compactions));
         return new { items = state?.Items ?? [] };
     }
+
+    private static object ReclaimResponse(string type, string? requestId, AutomationHistoryReclaimResult result)
+        => result.ErrorCode is null
+            ? new { type, requestId, ok = true, deleted = result.DeletedRuns }
+            : new { type, requestId, ok = false, deleted = result.DeletedRuns, errorCode = result.ErrorCode, errorMessage = result.ErrorMessage };
 
     private static object Failure(string type, string? requestId, string errorCode, string errorMessage)
         => new { type, requestId, ok = false, errorCode, errorMessage };
@@ -750,10 +551,36 @@ internal sealed class AutomationBridge : IDisposable
             _ => "queued"
         };
 
-    private static string ScheduleMessage(string? errorCode)
-        => errorCode == AutomationErrorCodes.IntervalTooShort
-            ? $"触发间隔不能小于 {AutomationDefaults.MinimumInterval.TotalMinutes:0} 分钟。"
-            : "触发器配置无效。";
+    private static bool TryParseRunStatus(string value, out AutomationRunStatus status)
+    {
+        switch (value)
+        {
+            case "queued":
+                status = AutomationRunStatus.Queued;
+                return true;
+            case "running":
+                status = AutomationRunStatus.Running;
+                return true;
+            case "completed":
+                status = AutomationRunStatus.Completed;
+                return true;
+            case "failed":
+                status = AutomationRunStatus.Failed;
+                return true;
+            case "cancelled":
+                status = AutomationRunStatus.Cancelled;
+                return true;
+            case "interrupted":
+                status = AutomationRunStatus.Interrupted;
+                return true;
+            case "skipped":
+                status = AutomationRunStatus.Skipped;
+                return true;
+            default:
+                status = default;
+                return false;
+        }
+    }
 
     private static AutomationTaskKind ReadTaskKind(JsonElement element)
         => ReadOptionalString(element, "kind")?.Trim().ToLowerInvariant() switch
@@ -807,16 +634,6 @@ internal sealed class AutomationBridge : IDisposable
     {
         var value = ReadOptionalString(payload, propertyName);
         return Guid.TryParse(value, out var guid) && guid != Guid.Empty ? guid : null;
-    }
-
-    private static Guid? ReadGuidNode(JsonElement payload, string propertyName, Guid? fallback)
-    {
-        if (!payload.TryGetProperty(propertyName, out var element))
-        {
-            return fallback;
-        }
-
-        return ReadOptionalGuid(payload, propertyName);
     }
 
     private static bool? ReadOptionalBoolean(JsonElement payload, string propertyName)

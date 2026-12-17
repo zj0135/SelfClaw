@@ -1,5 +1,6 @@
+using SelfClaw.Application.Agents;
 using SelfClaw.Desktop.Services.Agents;
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;

@@ -1,7 +1,7 @@
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 

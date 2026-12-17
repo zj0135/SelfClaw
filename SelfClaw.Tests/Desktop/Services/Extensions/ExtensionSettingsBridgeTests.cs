@@ -1,8 +1,9 @@
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Core.Runtime;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentAssertions;
+using SelfClaw.Application.Extensions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Extensions;
@@ -201,13 +202,16 @@ public sealed class ExtensionSettingsBridgeTests : IDisposable
     {
         var storagePaths = CreateStoragePaths();
         var repository = new SqliteExtensionRepository(new SqliteDatabase(storagePaths));
-        return new ExtensionSettingsBridge(
+        var workbench = new ExtensionWorkbenchService(
             settingsService,
             repository,
             agentDefinitionService ?? CreateAgentService(),
             stateChangeNotifier ?? new ExtensionStateChangeNotifier(),
-            fileDialogs ?? new FakeFileDialogService(),
-            new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(), new ImmediateUiDispatcher());
+            fileDialogs ?? new FakeFileDialogService());
+        return new ExtensionSettingsBridge(
+            workbench,
+            new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(),
+            new ImmediateUiDispatcher());
     }
 
     private DesktopAgentDefinitionService CreateAgentService()

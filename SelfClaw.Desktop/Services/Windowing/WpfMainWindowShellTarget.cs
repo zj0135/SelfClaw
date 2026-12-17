@@ -18,6 +18,8 @@ internal sealed class WpfMainWindowShellTarget : IMainWindowVisibilitySource, IS
         Volatile.Write(ref _mainWindow, mainWindow);
     }
 
+    public void Detach() => Volatile.Write(ref _mainWindow, null);
+
     public bool IsMainWindowVisible
     {
         get

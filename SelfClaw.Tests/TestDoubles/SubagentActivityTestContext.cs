@@ -1,12 +1,12 @@
 using SelfClaw.Application.Approvals;
 using SelfClaw.Desktop.Services.Tools;
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Core.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
 using SelfClaw.Application.Runtime;
-using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Infrastructure.Data.Sqlite;

@@ -4,7 +4,7 @@ using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.Activities.Models;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Core.Options;

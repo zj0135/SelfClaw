@@ -7,7 +7,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Application.Runtime;
-using SelfClaw.Desktop.Services.Subagents;
+using SelfClaw.Application.Subagents;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Runtime;

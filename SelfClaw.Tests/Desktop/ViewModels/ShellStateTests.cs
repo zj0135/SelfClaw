@@ -1,12 +1,13 @@
+using SelfClaw.Application.Agents;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Notifications;
 using SelfClaw.Application.Questions;
 using SelfClaw.Application.Approvals;
-using SelfClaw.Desktop.Services.Agents;
-using SelfClaw.Desktop.Services.Agents.Definitions;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Questions;
 using SelfClaw.Desktop.Services.Tools;
+using SelfClaw.Desktop.Services.Windowing;
 using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -91,11 +92,14 @@ public sealed class ShellStateTests
             using var context = new ShellContext();
             var conversation = await context.AddConversationAsync("build");
             var shellTarget = new NoOpShellActivationTarget();
-            var activation = new SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService(context.ViewModel,
-                context.Conversations, new WebViewHostChannel(), shellTarget, new WpfUiDispatcher(Dispatcher.CurrentDispatcher),
-                NullLogger<SelfClaw.Desktop.Services.Windowing.DesktopConversationActivationService>.Instance);
-            var notifications = new DesktopNotificationActivationService(activation, new ToolApprovalCoordinator(),
-                NullLogger<DesktopNotificationActivationService>.Instance);
+            var navigationTarget = new DesktopShellNavigationTarget(context.ViewModel, new WebViewHostChannel());
+            var notifications = new NotificationActivationCoordinator(
+                context.Conversations,
+                new ToolApprovalCoordinator(),
+                shellTarget,
+                navigationTarget,
+                new WpfUiDispatcher(Dispatcher.CurrentDispatcher),
+                NullLogger<NotificationActivationCoordinator>.Instance);
             var payload = new HostNotificationActivation(
                 HostNotificationActionKind.OpenConversation,
                 ConversationId: conversation.Id);
@@ -227,7 +231,7 @@ public sealed class ShellStateTests
             var workspaces = new ConversationWorkspaceService(_roots, query: Query);
             var changes = new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier();
             Agents = new AgentSettingsService(new DesktopAgentDefinitionService(paths),
-                    new SelfClaw.Desktop.Services.Agents.Definitions.SubagentDefinitionCatalog(paths),
+                    new SelfClaw.Application.Agents.Definitions.SubagentDefinitionCatalog(paths),
                     new EmptyExtensionSettingsService(), changes);
             Inputs = new SelfClaw.Tests.TestDoubles.FakeConversationInputCoordinator();
             ViewModel = new MainWindowViewModel(conversations, _runs, Inputs, _sessions, _activity, _publisher,

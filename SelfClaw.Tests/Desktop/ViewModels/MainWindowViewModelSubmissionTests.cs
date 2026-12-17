@@ -1,9 +1,10 @@
+using SelfClaw.Application.Agents;
 using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Application.Questions;
 using SelfClaw.Application.Approvals;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Desktop.Services.Agents;
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Desktop.Services.Tools;
 using System.Text.Json;
 using FluentAssertions;

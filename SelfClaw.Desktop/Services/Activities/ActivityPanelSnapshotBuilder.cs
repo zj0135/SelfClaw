@@ -2,8 +2,8 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Activities.Models;
-using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Options;
 

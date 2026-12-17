@@ -2,9 +2,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application.Notifications;
 using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Desktop.Services.Windowing;
 using DrawingBitmap = System.Drawing.Bitmap;
 using DrawingIcon = System.Drawing.Icon;
 using Forms = System.Windows.Forms;
@@ -16,7 +16,7 @@ internal sealed class SystemTrayService : IDisposable
     private static readonly Uri IconUri = new("pack://application:,,,/Assets/icon/icon.ico", UriKind.Absolute);
 
     private readonly ILogger<SystemTrayService> _logger;
-    private readonly DesktopConversationActivationService _activation;
+    private readonly NotificationActivationCoordinator _activation;
     private readonly AppearanceSettingsService _appearanceSettingsService;
     private readonly INativeWindowEffects _windowEffects;
     private readonly Forms.NotifyIcon? _notifyIcon;
@@ -26,7 +26,7 @@ internal sealed class SystemTrayService : IDisposable
 
     public SystemTrayService(
         ILogger<SystemTrayService> logger,
-        DesktopConversationActivationService activation,
+        NotificationActivationCoordinator activation,
         AppearanceSettingsService appearanceSettingsService,
         INativeWindowEffects windowEffects)
     {

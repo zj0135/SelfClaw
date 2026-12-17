@@ -1,24 +1,32 @@
-using SelfClaw.Application.ConversationInputs;
 using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
-using SelfClaw.Application;
+using SelfClaw.Application.Agents;
+using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Application.Attachments;
+using SelfClaw.Application.Automation;
+using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Extensions;
+using SelfClaw.Application.ImageGeneration;
+using SelfClaw.Application.Lifecycle;
+using SelfClaw.Application.Notifications;
+using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Settings;
+using SelfClaw.Application.Subagents;
+using SelfClaw.Application.Terminal;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
+using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Composition;
 using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Desktop.Services.Dialogs;
-using SelfClaw.Application.Runtime;
+using SelfClaw.Desktop.Services.ImageGeneration;
+using SelfClaw.Desktop.Services.Lifecycle;
 using SelfClaw.Desktop.Services.Threading;
-using SelfClaw.Infrastructure;
+using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions.Skills;
-using SelfClaw.Core.Options;
-using SelfClaw.Platform.Windows;
 using SelfClaw.Platform.Windows.Notifications;
 using SelfClaw.Platform.Windows.Processes;
 using SelfClaw.Platform.Windows.Security;
@@ -29,8 +37,8 @@ using SelfClaw.Tests.TestDoubles;
 namespace SelfClaw.Tests.Desktop.Composition;
 
 /// <summary>
-/// The queue graph must resolve from the real composition root: the dispatcher, service, bridge,
-/// publisher, deletion owner and the store contract all share one singleton wiring.
+/// Verifies that the unified desktop composition root wires Infrastructure, Windows platform,
+/// Application, and WPF shell services cleanly with zero implicit fallback overrides.
 /// </summary>
 public sealed class DesktopServiceRegistrationTests
 {
@@ -44,11 +52,9 @@ public sealed class DesktopServiceRegistrationTests
             {
                 var services = new ServiceCollection();
                 services.AddLogging();
-                services.AddSelfClawInfrastructure(paths);
-                services.AddSelfClawWindowsPlatform();
-                services.AddSelfClawApplication();
-                services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
+                services.AddSelfClawDesktopHost(paths, Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
+                provider.ValidateSelfClawDesktopHost();
 
                 var store = provider.GetRequiredService<IConversationInputStore>();
                 store.Should().BeOfType<SqliteConversationInputRepository>();
@@ -79,6 +85,11 @@ public sealed class DesktopServiceRegistrationTests
                 provider.GetRequiredService<ConversationInputBridge>().Should().NotBeNull();
                 provider.GetRequiredService<ConversationInputPublisher>().Should().NotBeNull();
                 provider.GetRequiredService<ConversationDeletionService>().Should().NotBeNull();
+                provider.GetRequiredService<AppLifecycleCoordinator>().Should().NotBeNull();
+                provider.GetServices<IShellShutdownHook>().Should().ContainSingle().Which.Should().BeOfType<WpfShellShutdownHook>();
+                provider.GetRequiredService<NotificationActivationCoordinator>().Should().NotBeNull();
+                provider.GetRequiredService<TerminalSessionController>().Should().NotBeNull();
+                provider.GetRequiredService<ExtensionWorkbenchService>().Should().NotBeNull();
                 await Task.CompletedTask;
             }
             finally
@@ -98,18 +109,16 @@ public sealed class DesktopServiceRegistrationTests
             {
                 var services = new ServiceCollection();
                 services.AddLogging();
-                services.AddSelfClawInfrastructure(paths);
-                services.AddSelfClawWindowsPlatform();
-                services.AddSelfClawApplication();
-                services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
+                services.AddSelfClawDesktopHost(paths, Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
+                provider.ValidateSelfClawDesktopHost();
 
                 var bridge = provider.GetRequiredService<AutomationBridge>();
                 bridge.Should().NotBeNull();
+                provider.GetRequiredService<AutomationWorkbenchService>().Should().NotBeNull();
                 provider.GetRequiredService<AutomationChangeNotifier>().Should().NotBeNull();
                 provider.GetRequiredService<AutomationSchedulerHost>().Should().NotBeNull();
-                // The router factory takes the bridge; resolving it catches a broken automation branch wiring.
-                provider.GetRequiredService<SelfClaw.Desktop.Services.WebView.WebViewMessageRouter>().Should().NotBeNull();
+                provider.GetRequiredService<WebViewMessageRouter>().Should().NotBeNull();
                 await Task.CompletedTask;
             }
             finally
@@ -120,13 +129,12 @@ public sealed class DesktopServiceRegistrationTests
         });
 
     /// <summary>
-    /// Infrastructure registers compaction-off first and Desktop registers its settings-backed source
-    /// afterwards; single-service resolution takes the last registration, so the order of the two
-    /// composition calls is what makes compaction configurable at runtime. Getting this wrong would
-    /// leave compaction silently disabled.
+    /// Explicit composition disables Infrastructure's fallback policy sources so each policy
+    /// contract has exactly one registration backed by Application settings, eliminating the old
+    /// order-dependent "last registration wins" override.
     /// </summary>
     [Fact]
-    public Task Desktop_registration_overrides_the_disabled_compression_policy_source()
+    public Task Desktop_host_registers_single_settings_backed_policy_sources_and_subagent_coordination()
         => WpfDispatcherTest.RunAsync(async () =>
         {
             var root = Path.Combine(Path.GetTempPath(), "SelfClawTests", Guid.NewGuid().ToString("N"));
@@ -135,15 +143,22 @@ public sealed class DesktopServiceRegistrationTests
             {
                 var services = new ServiceCollection();
                 services.AddLogging();
-                services.AddSelfClawInfrastructure(paths);
-                services.AddSelfClawWindowsPlatform();
-                services.AddSelfClawApplication();
-                services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
+                services.AddSelfClawDesktopHost(paths, Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
+                provider.ValidateSelfClawDesktopHost();
 
-                var settingsService = provider.GetRequiredService<DirectCompressionSettingsService>();
-                provider.GetServices<IDirectCompressionPolicySource>().Should().HaveCount(2);
-                provider.GetRequiredService<IDirectCompressionPolicySource>().Should().BeSameAs(settingsService);
+                provider.GetServices<IDirectCompressionPolicySource>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<DirectCompressionSettingsService>());
+                provider.GetServices<INetworkProxySource>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<NetworkProxySettingsService>());
+                provider.GetServices<IWorkspaceShellPreferenceSource>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<WorkspaceToolsSettingsService>());
+                provider.GetServices<ISubagentTaskCoordinator>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<SubagentTaskCoordinator>());
+                provider.GetServices<ISubagentDefinitionCatalog>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<SubagentDefinitionCatalog>());
+                provider.GetServices<IAgentRuntimeDefinitionSource>().Should().ContainSingle()
+                    .Which.Should().BeSameAs(provider.GetRequiredService<AgentSettingsService>());
                 await Task.CompletedTask;
             }
             finally
@@ -153,11 +168,6 @@ public sealed class DesktopServiceRegistrationTests
             }
         });
 
-    /// <summary>
-    /// The image workbench is wired through a factory because its constructor is internal; a
-    /// mis-ordered registration (the factory needs <c>ISecretProtector</c>) must fail here rather than
-    /// at the first render.
-    /// </summary>
     [Fact]
     public Task Desktop_registration_resolves_the_image_generation_graph()
         => WpfDispatcherTest.RunAsync(async () =>
@@ -168,15 +178,14 @@ public sealed class DesktopServiceRegistrationTests
             {
                 var services = new ServiceCollection();
                 services.AddLogging();
-                services.AddSelfClawInfrastructure(paths);
-                services.AddSelfClawWindowsPlatform();
-                services.AddSelfClawApplication();
-                services.AddSelfClawDesktop(Dispatcher.CurrentDispatcher);
+                services.AddSelfClawDesktopHost(paths, Dispatcher.CurrentDispatcher);
                 await using var provider = services.BuildServiceProvider();
+                provider.ValidateSelfClawDesktopHost();
 
                 var imageService = provider.GetRequiredService<IImageGenerationService>();
                 imageService.GetModelCapabilities("gpt-image-2.5-flare").MaxCount.Should().Be(10);
-                provider.GetRequiredService<SelfClaw.Desktop.Services.ImageGeneration.ImageGenerationBridge>().Should().NotBeNull();
+                provider.GetRequiredService<ImageGenerationWorkbenchService>().Should().NotBeNull();
+                provider.GetRequiredService<ImageGenerationBridge>().Should().NotBeNull();
                 await Task.CompletedTask;
             }
             finally

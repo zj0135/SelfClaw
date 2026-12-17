@@ -1,4 +1,7 @@
+using SelfClaw.Application.Agents;
 using SelfClaw.Application.ConversationInputs;
+using SelfClaw.Application.Extensions;
+using SelfClaw.Application.Terminal;
 using SelfClaw.Application.Questions;
 using SelfClaw.Application.Approvals;
 using SelfClaw.Application.Attachments;
@@ -7,9 +10,8 @@ using SelfClaw.Application.Workspace;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.Notifications;
 using SelfClaw.Desktop.Services.Tools;
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using System.Reflection;
 using System.Text.Json;
 using FluentAssertions;
@@ -671,19 +673,24 @@ public sealed class WebViewMessageRouterTests
 
             var providerSettings = new RouterAiProviderSettingsService();
             var aiProviderBridge = new AiProviderSettingsBridge(providerSettings, providerSettings);
-            var extensionBridge = new ExtensionSettingsBridge(
+            var extensionWorkbench = new ExtensionWorkbenchService(
                 Unused<IExtensionSettingsService>(),
                 Unused<IExtensionPackageRepository>(),
                 agentDefinitions,
                 ExtensionStateChangeNotifier,
-                fileDialogs,
+                fileDialogs);
+            var extensionBridge = new ExtensionSettingsBridge(
+                extensionWorkbench,
                 HostChannel,
                 uiDispatcher);
-            _terminalHostController = new TerminalHostController(
+            var terminalSessionController = new TerminalSessionController(
                 Unused<ITerminalSessionFactory>(),
-                HostChannel,
                 uiDispatcher,
                 timerFactory);
+            _terminalHostController = new TerminalHostController(
+                terminalSessionController,
+                HostChannel,
+                uiDispatcher);
             _approvalPresenter = new SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter(approvalHandler, _activityCoordinator,
                 new NullHostNotificationService(), HostChannel, uiDispatcher);
             Questions = questionHandler;

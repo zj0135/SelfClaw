@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FluentAssertions;
+using SelfClaw.Application.Terminal;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
@@ -18,7 +19,9 @@ public sealed class TerminalHostControllerTests
         channel.MarkReady();
         var factory = new FakeTerminalSessionFactory();
         var timerFactory = new ManualUiTimerFactory();
-        var controller = new TerminalHostController(factory, channel, new ImmediateUiDispatcher(), timerFactory);
+        var uiDispatcher = new ImmediateUiDispatcher();
+        var sessionController = new TerminalSessionController(factory, uiDispatcher, timerFactory);
+        var controller = new TerminalHostController(sessionController, channel, uiDispatcher);
         using var ready = JsonDocument.Parse("""
             { "cols": 80, "rows": 30 }
             """);
@@ -74,7 +77,9 @@ public sealed class TerminalHostControllerTests
         {
             NextStartException = new InvalidOperationException("start failed")
         };
-        var controller = new TerminalHostController(factory, channel, new ImmediateUiDispatcher(), new ManualUiTimerFactory());
+        var uiDispatcher = new ImmediateUiDispatcher();
+        var sessionController = new TerminalSessionController(factory, uiDispatcher, new ManualUiTimerFactory());
+        var controller = new TerminalHostController(sessionController, channel, uiDispatcher);
         using var payload = JsonDocument.Parse("{}");
 
         (await controller.TryHandleMessageAsync("terminal-ready", payload.RootElement)).Should().BeTrue();

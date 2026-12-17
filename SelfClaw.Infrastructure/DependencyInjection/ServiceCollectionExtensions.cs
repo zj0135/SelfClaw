@@ -35,6 +35,7 @@ using SelfClaw.Infrastructure.Agents.Subagents.Persistence;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Infrastructure.Attachments;
 using SelfClaw.Infrastructure.Automation;
+using SelfClaw.Infrastructure.DependencyInjection;
 using SelfClaw.Infrastructure.ImageGeneration;
 
 namespace SelfClaw.Infrastructure;
@@ -44,8 +45,22 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddSelfClawInfrastructure(
         this IServiceCollection services,
         StoragePaths? storagePaths = null)
+        => services.AddSelfClawInfrastructure(options => options.StoragePaths = storagePaths);
+
+    public static IServiceCollection AddSelfClawInfrastructure(
+        this IServiceCollection services,
+        Action<SelfClawInfrastructureOptions> configure)
     {
-        storagePaths ??= StoragePathDefaults.CreateDefault();
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(configure);
+
+        var options = new SelfClawInfrastructureOptions();
+        configure(options);
+        var storagePaths = options.StoragePaths ?? StoragePathDefaults.CreateDefault();
+
+        services.Replace(ServiceDescriptor.Singleton(new InfrastructureCompositionExpectation(
+            RejectDefaultPolicySources: !options.RegisterDefaultPolicySources,
+            RequireSubagentCoordination: options.RequireSubagentCoordination)));
 
         services.TryAddSingleton<ISystemProxyReader>(NullSystemProxyReader.Instance);
         services.TryAddSingleton<IProcessJobFactory>(NullProcessJobFactory.Instance);
@@ -169,8 +184,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IConversationTitleGenerator>(serviceProvider => new ConversationTitleGenerator(
             serviceProvider.GetRequiredService<IAiChatClientFactory>(),
             serviceProvider.GetService<ILogger<ConversationTitleGenerator>>()));
-        // A host that owns the compaction settings replaces this registration with its own policy source.
-        services.AddSingleton<IDirectCompressionPolicySource>(DisabledDirectCompressionPolicySource.Instance);
+        RegisterPolicySource(
+            services,
+            options.CompressionPolicySourceFactory,
+            options.RegisterDefaultPolicySources,
+            DisabledDirectCompressionPolicySource.Instance);
         services.AddSingleton(serviceProvider =>
             new DirectPromptMeter(serviceProvider.GetRequiredService<IDirectTokenCounter>()));
         services.AddSingleton(serviceProvider => new DirectCompactionStep(
@@ -195,12 +213,29 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<SkillCapabilitySource>();
         services.AddSingleton<PluginCapabilitySource>();
         services.AddSingleton<McpCapabilitySource>();
-        services.AddSingleton(serviceProvider => new SubagentCapabilitySource(
-            serviceProvider.GetService<ISubagentTaskCoordinator>(),
-            serviceProvider.GetService<ISubagentDefinitionCatalog>()));
+        if (options.SubagentTaskCoordinatorFactory is { } coordinatorFactory)
+        {
+            services.AddSingleton(coordinatorFactory);
+        }
+
+        if (options.SubagentDefinitionCatalogFactory is { } catalogFactory)
+        {
+            services.AddSingleton(catalogFactory);
+        }
+
+        services.AddSingleton(serviceProvider => options.RequireSubagentCoordination
+            ? new SubagentCapabilitySource(
+                serviceProvider.GetRequiredService<ISubagentTaskCoordinator>(),
+                serviceProvider.GetRequiredService<ISubagentDefinitionCatalog>())
+            : new SubagentCapabilitySource(
+                serviceProvider.GetService<ISubagentTaskCoordinator>(),
+                serviceProvider.GetService<ISubagentDefinitionCatalog>()));
         services.AddSingleton<IDirectTurnCapabilityResolver, DirectTurnCapabilityResolver>();
-        // A host that owns the settings file replaces this registration with its settings-backed source.
-        services.AddSingleton<INetworkProxySource>(DefaultNetworkProxySource.Instance);
+        RegisterPolicySource(
+            services,
+            options.NetworkProxySourceFactory,
+            options.RegisterDefaultPolicySources,
+            DefaultNetworkProxySource.Instance);
         services.AddSingleton<AiProviderHttpClientProvider>();
         services.AddSingleton<OpenAiModelListClient>();
         services.AddSingleton<AnthropicModelListClient>();
@@ -237,8 +272,11 @@ public static class ServiceCollectionExtensions
                 serviceProvider.GetRequiredService<AiProviderHttpClientProvider>()));
         services.AddSingleton<WorkspaceFileService>();
         services.AddSingleton<WorkspaceSearchService>();
-        // A host that owns the settings file replaces this registration with its preference source.
-        services.AddSingleton<IWorkspaceShellPreferenceSource>(DefaultWorkspaceShellPreferenceSource.Instance);
+        RegisterPolicySource(
+            services,
+            options.WorkspaceShellPreferenceSourceFactory,
+            options.RegisterDefaultPolicySources,
+            DefaultWorkspaceShellPreferenceSource.Instance);
         services.AddSingleton(serviceProvider => new WorkspaceShellRunner(
             serviceProvider.GetRequiredService<IWorkspaceShellPreferenceSource>(),
             serviceProvider.GetRequiredService<INetworkProxySource>(),
@@ -259,15 +297,91 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    public static void ValidateSelfClawInfrastructureComposition(this IServiceProvider services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        var expectation = services.GetService<InfrastructureCompositionExpectation>()
+            ?? throw new InvalidOperationException(
+                "SelfClaw Infrastructure composition has not been registered via AddSelfClawInfrastructure.");
+
+        if (expectation.RejectDefaultPolicySources)
+        {
+            ValidateNonFallbackPolicySource<IDirectCompressionPolicySource, DisabledDirectCompressionPolicySource>(services);
+            ValidateNonFallbackPolicySource<INetworkProxySource, DefaultNetworkProxySource>(services);
+            ValidateNonFallbackPolicySource<IWorkspaceShellPreferenceSource, DefaultWorkspaceShellPreferenceSource>(services);
+        }
+
+        if (expectation.RequireSubagentCoordination)
+        {
+            if (services.GetService<ISubagentTaskCoordinator>() is null)
+            {
+                throw new InvalidOperationException(
+                    "Startup composition check failed: ISubagentTaskCoordinator is required but was not registered.");
+            }
+
+            if (services.GetService<ISubagentDefinitionCatalog>() is null)
+            {
+                throw new InvalidOperationException(
+                    "Startup composition check failed: ISubagentDefinitionCatalog is required but was not registered.");
+            }
+
+            _ = services.GetRequiredService<SubagentCapabilitySource>();
+        }
+    }
+
     public static async Task InitializeSelfClawInfrastructureAsync(
         this IServiceProvider services, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(services);
+        services.ValidateSelfClawInfrastructureComposition();
         await services.GetRequiredService<IConversationRepository>().InitializeAsync(cancellationToken).ConfigureAwait(false);
         await services.GetRequiredService<SqliteStartupRecovery>().RecoverAsync(cancellationToken).ConfigureAwait(false);
         await services.GetRequiredService<IAiProviderRepository>().InitializeAsync(cancellationToken).ConfigureAwait(false);
         await services.GetRequiredService<IExtensionPackageRepository>().InitializeAsync(cancellationToken).ConfigureAwait(false);
         await services.GetRequiredService<ExtensionCatalog>().ReconcileAsync(cancellationToken).ConfigureAwait(false);
         await services.GetRequiredService<UserSkillDiscoveryService>().DiscoverAndRegisterAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private static void RegisterPolicySource<TService>(
+        IServiceCollection services,
+        Func<IServiceProvider, TService>? explicitFactory,
+        bool registerDefaultFallback,
+        TService fallbackInstance)
+        where TService : class
+    {
+        if (explicitFactory is not null)
+        {
+            services.AddSingleton(explicitFactory);
+            return;
+        }
+
+        if (registerDefaultFallback)
+        {
+            services.TryAddSingleton(fallbackInstance);
+        }
+    }
+
+    private static void ValidateNonFallbackPolicySource<TService, TFallback>(IServiceProvider services)
+        where TService : class
+        where TFallback : class, TService
+    {
+        var registered = services.GetServices<TService>().ToArray();
+        if (registered.Length == 0)
+        {
+            throw new InvalidOperationException(
+                $"Startup composition check failed: {typeof(TService).Name} is not registered.");
+        }
+
+        if (registered.Any(instance => instance is TFallback))
+        {
+            throw new InvalidOperationException(
+                $"Startup composition check failed: {typeof(TService).Name} includes fallback implementation {typeof(TFallback).Name}.");
+        }
+
+        if (services.GetRequiredService<TService>() is TFallback)
+        {
+            throw new InvalidOperationException(
+                $"Startup composition check failed: {typeof(TService).Name} resolved to fallback implementation {typeof(TFallback).Name}.");
+        }
     }
 }

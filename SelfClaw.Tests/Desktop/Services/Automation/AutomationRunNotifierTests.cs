@@ -1,6 +1,6 @@
 using FluentAssertions;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Automation;
+using SelfClaw.Application.Automation;
 
 namespace SelfClaw.Tests.Desktop.Services.Automation;
 

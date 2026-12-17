@@ -1,4 +1,4 @@
-using SelfClaw.Desktop.Services.Agents.Definitions;
+using SelfClaw.Application.Agents.Definitions;
 using FluentAssertions;
 
 namespace SelfClaw.Tests.Desktop.Services.Agents;

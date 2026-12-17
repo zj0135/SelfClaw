@@ -2,10 +2,10 @@ using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using SelfClaw.Application;
+using SelfClaw.Application.Automation;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Composition;
-using SelfClaw.Desktop.Services.Automation;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
@@ -37,7 +37,11 @@ public sealed class AutomationTickerQIntegrationTests : IDisposable
         builder.Services.AddSingleton<IAutomationRunStore>(runStore);
         builder.Services.AddSingleton<IAutomationScheduleCalculator>(new AutomationScheduleCalculator(TimeZoneInfo.Local));
         builder.Services.AddSingleton<IAutomationStartupRecovery>(new AutomationStartupRecovery(database));
-        builder.Services.AddAutomationScheduler();
+        builder.Services.AddSelfClawAutomationApplication();
+        builder.Services.AddSelfClawAutomationTickerScheduling(
+            (provider, taskId, scheduledForUtc, cancellationToken) =>
+                provider.GetRequiredService<AutomationSchedulerHost>()
+                    .HandleTickerAsync(taskId, scheduledForUtc, cancellationToken));
         // This test only proves TickerQ wakes the scheduler and a claimed run reaches its executor.
         builder.Services.AddSingleton<IAutomationRunExecutor, CompletingExecutor>();
         builder.Services.AddSingleton<IAutomationRunNotifier, NoopRunNotifier>();

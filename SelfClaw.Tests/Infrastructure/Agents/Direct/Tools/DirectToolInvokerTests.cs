@@ -8,7 +8,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Core.Runtime.Tooling;
-using SelfClaw.Desktop.Services.Automation;
+using SelfClaw.Application.Automation;
 using SelfClaw.Infrastructure.Agents.Runtime;
 
 namespace SelfClaw.Tests.Infrastructure.Agents.Direct.Tools;

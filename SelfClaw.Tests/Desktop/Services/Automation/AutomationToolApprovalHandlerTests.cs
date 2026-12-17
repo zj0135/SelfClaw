@@ -1,7 +1,7 @@
 using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Automation;
+using SelfClaw.Application.Automation;
 
 namespace SelfClaw.Tests.Desktop.Services.Automation;
 

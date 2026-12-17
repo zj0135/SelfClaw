@@ -3,8 +3,8 @@ using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.Services.Subagents;
-using SelfClaw.Desktop.Services.Subagents.Models;
+using SelfClaw.Application.Subagents;
+using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Tests.TestDoubles;
 

@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
+using SelfClaw.Application.ImageGeneration;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.ImageGeneration;
@@ -148,10 +149,11 @@ public sealed class ImageGenerationBridgeTests
             Path.Combine(root, "secrets"),
             Path.Combine(root, "logs"),
             Path.Combine(root, "worktrees"));
-        return new ImageGenerationBridge(
+        var workbench = new ImageGenerationWorkbenchService(
             service ?? new CapturingImageGenerationService(),
             new StubSettingsService(state),
             new GeneratedImageFileStore(paths));
+        return new ImageGenerationBridge(workbench);
     }
 
     private static AiModelView Model(Guid id, string model) => new(

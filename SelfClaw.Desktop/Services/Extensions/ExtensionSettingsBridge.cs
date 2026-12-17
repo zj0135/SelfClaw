@@ -1,8 +1,6 @@
-using SelfClaw.Desktop.Services.Agents.Definitions;
-using SelfClaw.Core.Runtime;
-using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SelfClaw.Application.Extensions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.WebView;
@@ -19,39 +17,30 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
     };
 
-    private readonly IExtensionSettingsService _settingsService;
-    private readonly IExtensionPackageRepository _packageRepository;
-    private readonly DesktopAgentDefinitionService _agentDefinitionService;
-    private readonly IExtensionStateChangeNotifier _stateChangeNotifier;
-    private readonly IFileDialogService _fileDialogs;
+    private readonly ExtensionWorkbenchService _workbench;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
     private bool _disposed;
 
     public ExtensionSettingsBridge(
-        IExtensionSettingsService settingsService,
-        IExtensionPackageRepository packageRepository,
-        DesktopAgentDefinitionService agentDefinitionService,
-        IExtensionStateChangeNotifier stateChangeNotifier,
-        IFileDialogService fileDialogs,
+        ExtensionWorkbenchService workbench,
         WebViewHostChannel channel,
         IUiDispatcher dispatcher)
     {
-        ArgumentNullException.ThrowIfNull(fileDialogs);
-        _settingsService = settingsService;
-        _packageRepository = packageRepository;
-        _agentDefinitionService = agentDefinitionService;
-        _stateChangeNotifier = stateChangeNotifier;
-        _fileDialogs = fileDialogs;
+        ArgumentNullException.ThrowIfNull(workbench);
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(dispatcher);
+
+        _workbench = workbench;
         _channel = channel;
         _dispatcher = dispatcher;
-        _stateChangeNotifier.StateChanged += OnStateChanged;
+        _workbench.StateChanged += OnStateChanged;
     }
 
     public void Dispose()
     {
         _disposed = true;
-        _stateChangeNotifier.StateChanged -= OnStateChanged;
+        _workbench.StateChanged -= OnStateChanged;
     }
 
     private void OnStateChanged(long revision)
@@ -80,75 +69,39 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         var requestId = ReadOptionalString(payload, "requestId");
         try
         {
-            object response;
-            switch (type)
+            return type switch
             {
-                case "extensions/import-package":
+                "extensions/import-package" => await HandleImportAsync(type, requestId, payload, ownerHandle, cancellationToken).ConfigureAwait(false),
+                "extensions/get-state" => new
                 {
-                    var kind = ReadRequiredEnum<ExtensionKind>(payload, "kind");
-                    var selectedPath = await _fileDialogs.PickExtensionPackageFileAsync(ownerHandle, kind, cancellationToken);
-                    if (selectedPath is null)
-                    {
-                        response = new { type, requestId, ok = false, cancelled = true };
-                        break;
-                    }
-
-                    var package = await _settingsService.ImportPackageAsync(kind, selectedPath, cancellationToken);
-                    response = await BuildImportResponseAsync(type, requestId, kind, package, cancellationToken);
-                    break;
-                }
-                case "extensions/get-state":
+                    type,
+                    requestId,
+                    state = await _workbench.GetStateAsync(activeAgentId, cancellationToken).ConfigureAwait(false)
+                },
+                "extensions/list-effective-skills" => await HandleListEffectiveSkillsAsync(type, requestId, payload, activeAgentId, cancellationToken).ConfigureAwait(false),
+                "extensions/set-enabled" => new
                 {
-                    var state = await GetStateAsync(activeAgentId, cancellationToken);
-                    response = new { type, requestId, state };
-                    break;
-                }
-                case "extensions/list-effective-skills":
-                {
-                    var (agent, skills, revision) = await ListEffectiveSkillsAsync(
-                        ReadOptionalString(payload, "agentId"),
-                        activeAgentId,
-                        cancellationToken);
-                    response = new { type, requestId, agentId = agent.Id, skills, revision };
-                    break;
-                }
-                case "extensions/set-enabled":
-                    await _settingsService.SetEnabledAsync(
+                    type,
+                    requestId,
+                    ok = true,
+                    revision = await _workbench.SetEnabledAsync(
                         ReadItemKey(payload),
                         ReadRequiredBoolean(payload, "enabled"),
-                        cancellationToken);
-                    response = await BuildMutationResponseAsync(type, requestId, cancellationToken);
-                    break;
-                case "extensions/delete":
-                    await _settingsService.DeleteAsync(ReadItemKey(payload), cancellationToken);
-                    response = await BuildMutationResponseAsync(type, requestId, cancellationToken);
-                    break;
-                case "extensions/save-mcp":
+                        cancellationToken).ConfigureAwait(false)
+                },
+                "extensions/delete" => new
                 {
-                    var server = await _settingsService.SaveMcpServerAsync(
-                        ReadSaveMcpServerCommand(payload),
-                        cancellationToken);
-                    var revision = await AdvanceMutationRevisionAsync(cancellationToken);
-                    response = new { type, requestId, server, revision };
-                    break;
-                }
-                case "extensions/test-mcp":
-                {
-                    var result = await _settingsService.TestMcpServerAsync(
-                        ReadRequiredString(payload, "id"),
-                        cancellationToken);
-                    var revision = await AdvanceMutationRevisionAsync(cancellationToken);
-                    response = new { type, requestId, result, revision };
-                    break;
-                }
-                default:
-                    response = new { type, requestId, error = $"Unsupported extension message type '{type}'." };
-                    break;
-            }
-
-            return response;
+                    type,
+                    requestId,
+                    ok = true,
+                    revision = await _workbench.DeleteAsync(ReadItemKey(payload), cancellationToken).ConfigureAwait(false)
+                },
+                "extensions/save-mcp" => await HandleSaveMcpAsync(type, requestId, payload, cancellationToken).ConfigureAwait(false),
+                "extensions/test-mcp" => await HandleTestMcpAsync(type, requestId, payload, cancellationToken).ConfigureAwait(false),
+                _ => new { type, requestId, error = $"Unsupported extension message type '{type}'." }
+            };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -158,140 +111,69 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         }
     }
 
-    private async Task<object> BuildImportResponseAsync(
+    private async Task<object> HandleImportAsync(
         string type,
         string? requestId,
-        ExtensionKind kind,
-        ExtensionPackageView package,
+        JsonElement payload,
+        nint ownerHandle,
         CancellationToken cancellationToken)
     {
-        var record = await _packageRepository.GetPackageAsync(kind, package.Id, cancellationToken)
-            ?? throw new InvalidOperationException("Imported package was not persisted.");
-        using var manifestDocument = JsonDocument.Parse(record.ManifestJson);
-        var revision = await AdvanceMutationRevisionAsync(cancellationToken);
+        var kind = ReadRequiredEnum<ExtensionKind>(payload, "kind");
+        var imported = await _workbench.PickAndImportPackageAsync(ownerHandle, kind, cancellationToken).ConfigureAwait(false);
+        if (imported is null)
+        {
+            return new { type, requestId, ok = false, cancelled = true };
+        }
+
         return new
         {
             type,
             requestId,
             ok = true,
-            package,
-            revision,
+            package = imported.Package,
+            revision = imported.Revision,
             summary = new
             {
-                manifest = manifestDocument.RootElement.Clone(),
-                contentHash = record.ContentHash,
-                fileCount = CountPackageFiles(record.InstallPath)
+                manifest = imported.Summary.Manifest,
+                contentHash = imported.Summary.ContentHash,
+                fileCount = imported.Summary.FileCount
             }
         };
     }
 
-    private async Task<ExtensionSettingsState> GetStateAsync(
+    private async Task<object> HandleListEffectiveSkillsAsync(
+        string type,
+        string? requestId,
+        JsonElement payload,
         string? activeAgentId,
         CancellationToken cancellationToken)
     {
-        var state = await _settingsService.GetStateAsync(cancellationToken);
-        var agents = _agentDefinitionService.LoadAll().Select(CreateAgentView).ToArray();
-        var revision = _stateChangeNotifier.AdvanceTo(state.Revision);
-        return state with
-        {
-            Revision = revision,
-            ActiveAgentId = ResolveActiveAgentId(agents, activeAgentId),
-            Agents = agents,
-            Plugins = AddAssignments(state.Plugins, agents, agent => agent.PluginIds),
-            Skills = AddManagedAssignments(state.Skills, agents, agent => agent.SkillIds),
-            McpServers = AddMcpAssignments(state.McpServers, agents)
-        };
+        var result = await _workbench.ListEffectiveSkillsAsync(
+            ReadOptionalString(payload, "agentId"),
+            activeAgentId,
+            cancellationToken).ConfigureAwait(false);
+        return new { type, requestId, agentId = result.Agent.Id, skills = result.Skills, revision = result.Revision };
     }
 
-    private async Task<(ExtensionAgentView Agent, IReadOnlyList<ExtensionPackageView> Skills, long Revision)>
-        ListEffectiveSkillsAsync(
-            string? requestedAgentId,
-            string? activeAgentId,
-            CancellationToken cancellationToken)
-    {
-        var agents = _agentDefinitionService.LoadAll().Select(CreateAgentView).ToArray();
-        var agentId = requestedAgentId ?? ResolveActiveAgentId(agents, activeAgentId)
-            ?? throw new InvalidOperationException("No active Agent is available.");
-        var agent = agents.FirstOrDefault(candidate => IdEquals(candidate.Id, agentId))
-            ?? throw new KeyNotFoundException($"Agent '{agentId}' was not found.");
-        var state = await _settingsService.GetStateAsync(cancellationToken);
-        var skills = state.Skills
-            .Where(skill => skill.Enabled &&
-                            skill.Status == ExtensionStatus.Ready &&
-                            (string.IsNullOrWhiteSpace(skill.SourcePluginId)
-                                ? agent.SkillIds.Contains(skill.Id, StringComparer.OrdinalIgnoreCase)
-                                : agent.PluginIds.Contains(skill.SourcePluginId, StringComparer.OrdinalIgnoreCase)))
-            .OrderBy(skill => skill.Name, StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        return (agent, skills, _stateChangeNotifier.AdvanceTo(state.Revision));
-    }
-
-    private async Task<object> BuildMutationResponseAsync(
+    private async Task<object> HandleSaveMcpAsync(
         string type,
         string? requestId,
+        JsonElement payload,
         CancellationToken cancellationToken)
     {
-        var revision = await AdvanceMutationRevisionAsync(cancellationToken);
-        return new { type, requestId, ok = true, revision };
+        var result = await _workbench.SaveMcpServerAsync(ReadSaveMcpServerCommand(payload), cancellationToken).ConfigureAwait(false);
+        return new { type, requestId, server = result.Server, revision = result.Revision };
     }
 
-    private async Task<long> AdvanceMutationRevisionAsync(CancellationToken cancellationToken)
+    private async Task<object> HandleTestMcpAsync(
+        string type,
+        string? requestId,
+        JsonElement payload,
+        CancellationToken cancellationToken)
     {
-        var state = await _settingsService.GetStateAsync(cancellationToken);
-        return _stateChangeNotifier.AdvanceTo(state.Revision);
+        var result = await _workbench.TestMcpServerAsync(ReadRequiredString(payload, "id"), cancellationToken).ConfigureAwait(false);
+        return new { type, requestId, result = result.Result, revision = result.Revision };
     }
-
-    private static string? ResolveActiveAgentId(
-        IReadOnlyList<ExtensionAgentView> agents,
-        string? activeAgentId)
-        => agents.Any(agent => string.Equals(agent.Id, activeAgentId, StringComparison.OrdinalIgnoreCase))
-            ? activeAgentId
-            : agents.FirstOrDefault(agent => string.Equals(
-                agent.Id,
-                DesktopAgentDefinitionService.BuildAgentId,
-                StringComparison.OrdinalIgnoreCase))?.Id;
-
-    private static IReadOnlyList<ExtensionPackageView> AddAssignments(
-        IReadOnlyList<ExtensionPackageView> packages,
-        IReadOnlyList<ExtensionAgentView> agents,
-        Func<ExtensionAgentView, IReadOnlyList<string>> selectIds)
-        => packages.Select(package => package with
-        {
-            AssignedAgentIds = agents
-                .Where(agent => selectIds(agent).Contains(package.Id, StringComparer.OrdinalIgnoreCase))
-                .Select(agent => agent.Id)
-                .ToArray()
-        }).ToArray();
-
-    private static IReadOnlyList<ExtensionPackageView> AddManagedAssignments(
-        IReadOnlyList<ExtensionPackageView> packages,
-        IReadOnlyList<ExtensionAgentView> agents,
-        Func<ExtensionAgentView, IReadOnlyList<string>> selectIds)
-        => packages.Select(package => package with
-        {
-            AssignedAgentIds = agents
-                .Where(agent => string.IsNullOrWhiteSpace(package.SourcePluginId)
-                    ? selectIds(agent).Contains(package.Id, StringComparer.OrdinalIgnoreCase)
-                    : agent.PluginIds.Contains(package.SourcePluginId, StringComparer.OrdinalIgnoreCase))
-                .Select(agent => agent.Id)
-                .ToArray()
-        }).ToArray();
-
-    private static IReadOnlyList<McpServerView> AddMcpAssignments(
-        IReadOnlyList<McpServerView> servers,
-        IReadOnlyList<ExtensionAgentView> agents)
-        => servers.Select(server => server with
-        {
-            AssignedAgentIds = agents
-                .Where(agent => string.IsNullOrWhiteSpace(server.SourcePluginId)
-                    ? agent.McpServerIds.Contains(server.Id, StringComparer.OrdinalIgnoreCase)
-                    : agent.PluginIds.Contains(server.SourcePluginId, StringComparer.OrdinalIgnoreCase))
-                .Select(agent => agent.Id)
-                .ToArray()
-        }).ToArray();
-
-    private static ExtensionAgentView CreateAgentView(DesktopAgentDefinition agent)
-        => new(agent.Id, agent.Name, agent.PluginIds, agent.SkillIds, agent.McpServerIds);
 
     private static SaveMcpServerCommand ReadSaveMcpServerCommand(JsonElement payload)
         => new(
@@ -403,12 +285,4 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         var value = element.GetString();
         return string.IsNullOrWhiteSpace(value) ? null : value;
     }
-
-    private static bool IdEquals(string left, string right)
-        => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
-
-    private static int CountPackageFiles(string installPath)
-        => Directory.Exists(installPath)
-            ? Directory.EnumerateFiles(installPath, "*", SearchOption.AllDirectories).Count()
-            : 0;
 }

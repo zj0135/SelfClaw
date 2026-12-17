@@ -5,23 +5,19 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using SelfClaw.Application;
-using SelfClaw.Application.Approvals;
-using SelfClaw.Application.Questions;
-using SelfClaw.Application.Runtime;
+using SelfClaw.Application.Lifecycle;
+using SelfClaw.Application.Notifications;
 using SelfClaw.Application.Settings;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Composition;
-using SelfClaw.Desktop.Services.Notifications;
+using SelfClaw.Desktop.Services.Lifecycle;
 using SelfClaw.Desktop.Services.SystemTray;
-using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Automation;
-using SelfClaw.Platform.Windows;
 using SelfClaw.Platform.Windows.SingleInstance;
 using Serilog;
 using Serilog.Events;
@@ -35,15 +31,14 @@ public sealed partial class App : System.Windows.Application
     private static readonly TimeSpan PrimaryExitGrace = TimeSpan.FromSeconds(2);
 
     private IHost? _host;
+    private AppLifecycleCoordinator? _lifecycle;
     private ISingleInstanceGuard? _singleInstance;
     private IHostNotificationService? _notificationService;
     private StoragePaths? _storagePaths;
     private int _isShowingUnhandledExceptionDialog;
     private bool _notificationActivationRegistered;
     private Task _startupTask = Task.CompletedTask;
-    private Task? _shutdownTask;
     private bool _allowClose;
-    private Action? _emergencyCleanup;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -96,14 +91,14 @@ public sealed partial class App : System.Windows.Application
     // 第二实例已经在退出，这里只负责把主窗口叫到前面（隐藏到托盘、最小化、被别的窗口压住都要复原）。
     private async Task ActivateFromSecondInstanceAsync()
     {
-        if (_host is null || _shutdownTask is not null)
+        if (_host is null || _lifecycle?.IsShuttingDown == true)
         {
             return;
         }
 
         try
         {
-            await _host.Services.GetRequiredService<DesktopConversationActivationService>().ActivateAsync();
+            await _host.Services.GetRequiredService<NotificationActivationCoordinator>().ActivateAsync();
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception exception)
@@ -125,11 +120,14 @@ public sealed partial class App : System.Windows.Application
             var builder = Host.CreateApplicationBuilder();
             builder.Logging.ClearProviders();
             builder.Services.AddSerilog(Log.Logger, dispose: false);
-            builder.Services.AddSelfClawInfrastructure(_storagePaths);
-            builder.Services.AddSelfClawWindowsPlatform();
-            builder.Services.AddSelfClawApplication();
-            builder.Services.AddSelfClawDesktop(Dispatcher);
+            builder.Services.AddSelfClawDesktopHost(_storagePaths, Dispatcher);
             _host = builder.Build();
+            _host.Services.ValidateSelfClawDesktopHost();
+
+            var shellHook = _host.Services.GetRequiredService<WpfShellShutdownHook>();
+            shellHook.AttachAppCallbacks(UnregisterNotificationActivation, StopWpfShell);
+            _lifecycle = _host.Services.GetRequiredService<AppLifecycleCoordinator>();
+
             _host.UseSelfClawAutomationScheduling();
 
             Log.Information("SelfClaw starting. LogsDirectory={LogsDirectory}", _storagePaths.LogsDirectory);
@@ -146,10 +144,12 @@ public sealed partial class App : System.Windows.Application
             await _host.StartAsync();
             var systemTrayService = _host.Services.GetRequiredService<SystemTrayService>();
             systemTrayService.RegisterMainWindow(mainWindow);
-            var approvals = _host.Services.GetRequiredService<ToolApprovalCoordinator>();
-            var questions = _host.Services.GetRequiredService<UserQuestionCoordinator>();
-            _emergencyCleanup = () => { approvals.RejectAll(); questions.DismissAll(); systemTrayService.Dispose(); };
-            _host.Services.GetRequiredService<WpfMainWindowShellTarget>().Attach(mainWindow);
+            var windowTarget = _host.Services.GetRequiredService<WpfMainWindowShellTarget>();
+            windowTarget.Attach(mainWindow);
+            shellHook.AttachRuntimeShell(
+                _host.Services.GetRequiredService<WebViewMessageRouter>(),
+                systemTrayService,
+                windowTarget);
             MainWindow = mainWindow;
             mainWindow.Closing += OnMainWindowClosing;
             mainWindow.Show();
@@ -158,27 +158,55 @@ public sealed partial class App : System.Windows.Application
         }
         catch (OperationCanceledException)
         {
-            _shutdownTask = ShutdownCoreAsync(-1);
-            await _shutdownTask;
+            await ShutdownAfterStartupFailureAsync(-1);
             throw;
         }
         catch (Exception exception)
         {
             Log.Fatal(exception, "Application startup failed.");
             ShowFatalError("SelfClaw failed to start. The error was written to the log file.", exception.Message);
-            _shutdownTask = ShutdownCoreAsync(-1);
-            await _shutdownTask;
+            await ShutdownAfterStartupFailureAsync(-1);
         }
     }
 
     internal Task RequestShutdownAsync()
-        => _shutdownTask ??= ShutdownAfterStartupAsync();
-
-    private async Task ShutdownAfterStartupAsync()
     {
-        try { await _startupTask.WaitAsync(TimeSpan.FromSeconds(20)); }
-        catch (TimeoutException exception) { Log.Error(exception, "Initialization did not settle before shutdown."); }
-        await ShutdownCoreAsync(0);
+        if (_lifecycle is { } lifecycle)
+        {
+            return lifecycle.RequestShutdownAsync(_host, _startupTask, exitCode: 0);
+        }
+
+        StopWpfShell(0);
+        return Task.CompletedTask;
+    }
+
+    private async Task ShutdownAfterStartupFailureAsync(int exitCode)
+    {
+        if (_lifecycle is { } lifecycle)
+        {
+            await lifecycle.ShutdownAfterStartupFailureAsync(_host, exitCode);
+            _host = null;
+            return;
+        }
+
+        UnregisterNotificationActivation();
+        if (_host is IAsyncDisposable asyncHost)
+        {
+            await asyncHost.DisposeAsync();
+        }
+        else
+        {
+            _host?.Dispose();
+        }
+
+        _host = null;
+        StopWpfShell(exitCode);
+    }
+
+    private void StopWpfShell(int exitCode)
+    {
+        _allowClose = true;
+        Shutdown(exitCode);
     }
 
     private async void OnMainWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -197,63 +225,16 @@ public sealed partial class App : System.Windows.Application
         await RequestShutdownAsync();
     }
 
-    private async Task ShutdownCoreAsync(int exitCode)
-    {
-        UnregisterNotificationActivation();
-        using var cancellation = new CancellationTokenSource();
-        try
-        {
-            await StopServicesAsync(cancellation.Token).WaitAsync(TimeSpan.FromSeconds(20));
-        }
-        catch (TimeoutException)
-        {
-            await cancellation.CancelAsync();
-            Log.Error("Desktop shutdown exceeded its 20 second budget; unfinished work may require recovery.");
-            exitCode = -1;
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception exception)
-        {
-            Log.Error(exception, "Application shutdown failed.");
-            exitCode = -1;
-        }
-        finally
-        {
-            _allowClose = true;
-            Shutdown(exitCode);
-        }
-    }
-
-    private async Task StopServicesAsync(CancellationToken cancellationToken)
-    {
-        if (_host is null) return;
-        if (MainWindow is MainWindow)
-        {
-            var services = _host.Services;
-            var routing = services.GetRequiredService<WebViewMessageRouter>().StopAsync(cancellationToken);
-            services.GetRequiredService<ConversationRunCoordinator>().StopAdmissions();
-            services.GetRequiredService<ToolApprovalCoordinator>().RejectAll();
-            services.GetRequiredService<UserQuestionCoordinator>().DismissAll();
-            await Task.WhenAll(routing, _host.StopAsync(cancellationToken),
-                services.GetRequiredService<TerminalHostController>().DisposeAsync().AsTask(),
-                services.GetRequiredService<ConversationRunCoordinator>().StopAsync(cancellationToken));
-        }
-        else await _host.StopAsync(cancellationToken);
-        if (_host is IAsyncDisposable asyncHost) await asyncHost.DisposeAsync();
-        else _host.Dispose();
-        _host = null;
-    }
-
     protected override void OnExit(ExitEventArgs e)
     {
         UnregisterNotificationActivation();
         UnregisterGlobalExceptionHandlers();
-        if (_host is not null)
+        if (_lifecycle is { IsShutdownCompleted: false })
         {
             Log.Error("Desktop exited before asynchronous shutdown completed.");
-            try { _emergencyCleanup?.Invoke(); }
-            catch (Exception exception) { Log.Error(exception, "Synchronous desktop cleanup failed."); }
+            _lifecycle.RunEmergencyCleanup();
         }
+
         // 单例锁留到最后一刻：拆卸期间第二次双击应当被引导到这里，而不是拉起第二套宿主。
         _singleInstance?.Dispose();
         _singleInstance = null;
@@ -279,7 +260,7 @@ public sealed partial class App : System.Windows.Application
     {
         Log.Error(e.Exception, "Unhandled dispatcher exception.");
         e.Handled = true;
-        if (_shutdownTask is not null && e.Exception is OperationCanceledException) return;
+        if (_lifecycle?.IsShuttingDown == true && e.Exception is OperationCanceledException) return;
         ShowUnhandledExceptionDialog("An unexpected UI error was written to the log file.", e.Exception.Message);
     }
 
@@ -400,15 +381,15 @@ public sealed partial class App : System.Windows.Application
 
     private async void OnNotificationActivated(object? sender, HostNotificationActivation activation)
     {
-        if (_host is null)
+        if (_host is null || _lifecycle?.IsShuttingDown == true)
         {
             return;
         }
 
         try
         {
-            var activationService = _host.Services.GetRequiredService<DesktopNotificationActivationService>();
-            await activationService.HandleActivationAsync(activation);
+            var activationCoordinator = _host.Services.GetRequiredService<NotificationActivationCoordinator>();
+            await activationCoordinator.HandleActivationAsync(activation);
         }
         catch (Exception exception)
         {

@@ -2,7 +2,7 @@ using System.ComponentModel;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Activities.Models;
-using SelfClaw.Desktop.Services.Subagents;
+using SelfClaw.Application.Subagents;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Activities;
