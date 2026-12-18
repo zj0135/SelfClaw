@@ -10,7 +10,8 @@ using Microsoft.Web.WebView2.Core;
 using SelfClaw.Application.Settings;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Desktop.ViewModels;
+using SelfClaw.Presentation.Shell;
+using SelfClaw.Presentation.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
@@ -36,7 +37,7 @@ public sealed partial class MainWindow : Window
     private const double StartupWorkAreaMargin = 48d;
     private static readonly IntPtr HtCaption = new(2);
 
-    private readonly MainWindowViewModel _viewModel;
+    private readonly ShellViewModel _shellViewModel;
     private readonly StoragePaths _storagePaths;
     private readonly WebViewHostChannel _webViewHostChannel;
     private readonly WebViewMessageRouter _webViewMessageRouter;
@@ -48,7 +49,7 @@ public sealed partial class MainWindow : Window
     private Task? _initializationTask;
 
     internal MainWindow(
-        MainWindowViewModel viewModel,
+        ShellViewModel shellViewModel,
         WebViewHostChannel webViewHostChannel,
         WebViewMessageRouter webViewMessageRouter,
         TerminalHostController terminalHostController,
@@ -60,7 +61,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         ApplyAdaptiveStartupSize();
-        _viewModel = viewModel;
+        _shellViewModel = shellViewModel;
         _appearanceSettingsService = appearanceSettingsService;
         _storagePaths = storagePaths;
         _windowEffects = windowEffects;
@@ -69,13 +70,14 @@ public sealed partial class MainWindow : Window
         _webViewHostChannel = webViewHostChannel;
         _webViewMessageRouter = webViewMessageRouter;
         _terminalHostController = terminalHostController;
-        DataContext = viewModel;
+        DataContext = shellViewModel;
         Loaded += OnLoadedAsync;
         SourceInitialized += OnSourceInitialized;
         StateChanged += OnWindowStateChanged;
         PreviewKeyDown += HandlePreviewKeyDown;
         Closed += OnClosed;
-        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _shellViewModel.PropertyChanged += OnShellViewModelPropertyChanged;
+        _shellViewModel.Workspaces.PropertyChanged += OnWorkspacePropertyChanged;
         TranscriptView.NavigationCompleted += OnTranscriptNavigationCompleted;
         TranscriptView.NavigationStarting += OnTranscriptNavigationStarting;
     }
@@ -114,12 +116,13 @@ public sealed partial class MainWindow : Window
     private async Task InitializeCoreAsync()
     {
         await EnsureTranscriptHostAsync();
-        await _viewModel.InitializeAsync();
+        await _shellViewModel.InitializeAsync();
     }
 
     private void OnClosed(object? sender, EventArgs e)
     {
-        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _shellViewModel.PropertyChanged -= OnShellViewModelPropertyChanged;
+        _shellViewModel.Workspaces.PropertyChanged -= OnWorkspacePropertyChanged;
         StateChanged -= OnWindowStateChanged;
         TranscriptView.NavigationCompleted -= OnTranscriptNavigationCompleted;
         TranscriptView.NavigationStarting -= OnTranscriptNavigationStarting;
@@ -256,7 +259,7 @@ public sealed partial class MainWindow : Window
             return;
         }
 
-        _viewModel.StopSelectedConversation();
+        _shellViewModel.ChatSession.StopSelectedConversation();
     }
 
     private void OnFallbackCloseButtonClick(object sender, RoutedEventArgs e)
@@ -269,7 +272,7 @@ public sealed partial class MainWindow : Window
 
     private async Task SetTerminalDrawerOpenAsync(bool isOpen)
     {
-        await _terminalHostController.SetOpenAsync(isOpen, _viewModel.SelectedWorkspaceRootPath);
+        await _terminalHostController.SetOpenAsync(isOpen, _shellViewModel.Workspaces.SelectedWorkspaceRootPath);
         if (isOpen)
         {
             FocusTranscriptView();
@@ -348,19 +351,22 @@ public sealed partial class MainWindow : Window
             isMaximized = WindowState == WindowState.Maximized
         });
 
-    private async void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnShellViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
-        // 空属性名是 ViewModel 的「整体失效」广播（PublishShell），标题也在其中刷新；
-        // SelectedConversation 则覆盖选中会话被替换（自动总结 / 重命名后重读）的情况。
+        // 空属性名是 ViewModel 的「整体失效」广播，标题也在其中刷新；
+        // WindowTitle 则覆盖选中会话被替换（自动总结 / 重命名后重读）的情况。
         if (string.IsNullOrEmpty(e.PropertyName) ||
-            e.PropertyName == nameof(MainWindowViewModel.SelectedConversation))
+            e.PropertyName == nameof(ShellViewModel.WindowTitle))
         {
-            Title = _viewModel.WindowTitle;
+            Title = _shellViewModel.WindowTitle;
         }
+    }
 
-        if (e.PropertyName == nameof(MainWindowViewModel.SelectedWorkspaceRootPath) && _terminalHostController.IsOpen)
+    private async void OnWorkspacePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(WorkspaceSelectorViewModel.SelectedWorkspaceRootPath) && _terminalHostController.IsOpen)
         {
-            await _terminalHostController.UpdateWorkspaceRootAsync(_viewModel.SelectedWorkspaceRootPath);
+            await _terminalHostController.UpdateWorkspaceRootAsync(_shellViewModel.Workspaces.SelectedWorkspaceRootPath);
         }
     }
 

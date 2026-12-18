@@ -1,35 +1,35 @@
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Desktop.ViewModels;
+using SelfClaw.Presentation.Shell;
 
 namespace SelfClaw.Desktop.Services.Windowing;
 
 /// <summary>
 /// WPF/WebView2 implementation of <see cref="IShellNavigationTarget"/> that drives
-/// <see cref="MainWindowViewModel"/> selection and pushes activation intents to the Vue shell.
+/// <see cref="ShellViewModel"/> selection and pushes activation intents to the Vue shell.
 /// </summary>
 internal sealed class DesktopShellNavigationTarget : IShellNavigationTarget
 {
-    private readonly MainWindowViewModel _viewModel;
+    private readonly ShellViewModel _shell;
     private readonly WebViewHostChannel _channel;
 
     public DesktopShellNavigationTarget(
-        MainWindowViewModel viewModel,
+        ShellViewModel shell,
         WebViewHostChannel channel)
     {
-        ArgumentNullException.ThrowIfNull(viewModel);
+        ArgumentNullException.ThrowIfNull(shell);
         ArgumentNullException.ThrowIfNull(channel);
 
-        _viewModel = viewModel;
+        _shell = shell;
         _channel = channel;
     }
 
     public Task EnsureInitializedAsync(CancellationToken cancellationToken = default)
-        => _viewModel.InitializeAsync();
+        => _shell.InitializeAsync();
 
     public async Task OpenConversationAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        await _viewModel.SelectConversationAsync(conversationId);
+        await _shell.Navigation.SelectConversationAsync(conversationId);
         _channel.PostPush(new { type = "conversation-activated", conversationId });
     }
 

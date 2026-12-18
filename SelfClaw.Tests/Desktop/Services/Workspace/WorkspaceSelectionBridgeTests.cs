@@ -3,7 +3,7 @@ using FluentAssertions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Workspace;
-using SelfClaw.Desktop.Services.Workspace.Abstractions;
+using SelfClaw.Presentation.Workspace;
 using SelfClaw.Infrastructure.Tools.Workspace;
 using SelfClaw.Tests.TestDoubles;
 

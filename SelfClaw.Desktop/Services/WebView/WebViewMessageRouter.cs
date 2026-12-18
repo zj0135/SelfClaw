@@ -24,7 +24,7 @@ using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Usage;
 using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.ImageGeneration;
-using SelfClaw.Desktop.ViewModels;
+using SelfClaw.Presentation.Shell;
 
 namespace SelfClaw.Desktop.Services.WebView;
 
@@ -44,7 +44,7 @@ internal sealed class WebViewMessageRouter : IDisposable
     private readonly GitDiffBridge? _gitDiffBridge;
     private readonly TerminalHostController _terminalHostController;
     private readonly ConversationInputBridge? _conversationInputBridge;
-    private readonly MainWindowViewModel _viewModel;
+    private readonly ShellViewModel _shell;
     private readonly ToolApprovalPresenter _approvals;
     private readonly UserQuestionPresenter _questions;
     private readonly WebViewHostChannel _hostChannel;
@@ -72,7 +72,7 @@ internal sealed class WebViewMessageRouter : IDisposable
         NetworkProxySettingsBridge networkProxySettingsBridge,
         WorkspaceSelectionBridge workspaceSelectionBridge,
         TerminalHostController terminalHostController,
-        MainWindowViewModel viewModel,
+        ShellViewModel shell,
         ToolApprovalPresenter approvals,
         UserQuestionPresenter questions,
         WebViewHostChannel hostChannel,
@@ -99,7 +99,7 @@ internal sealed class WebViewMessageRouter : IDisposable
         _gitDiffBridge = gitDiffBridge;
         _terminalHostController = terminalHostController;
         _conversationInputBridge = conversationInputBridge;
-        _viewModel = viewModel;
+        _shell = shell;
         _approvals = approvals;
         _questions = questions;
         _hostChannel = hostChannel;
@@ -311,7 +311,7 @@ internal sealed class WebViewMessageRouter : IDisposable
             case var name when name.StartsWith("agents/", StringComparison.Ordinal):
                 response = await _agentSettingsBridge.TryHandleAsync(type, payload, cancellationToken); break;
             case var name when name.StartsWith("extensions/", StringComparison.Ordinal):
-                response = await _extensionSettingsBridge.TryHandleAsync(type, payload, _viewModel.SelectedAgentId, ownerHandle, cancellationToken); break;
+                response = await _extensionSettingsBridge.TryHandleAsync(type, payload, _shell.Composer.SelectedAgentId, ownerHandle, cancellationToken); break;
             case "get-git-state":
             case var name when name.StartsWith("git-", StringComparison.Ordinal):
                 response = _gitWorkspaceBridge is null ? null : await _gitWorkspaceBridge.TryHandleAsync(type, payload, cancellationToken); break;
@@ -377,7 +377,7 @@ internal sealed class WebViewMessageRouter : IDisposable
                         return null;
                     }
 
-                    var result = await _viewModel.SubmitPromptAsync(
+                    var result = await _shell.Composer.SubmitPromptAsync(
                         ReadOptionalString(payload, "prompt") ?? string.Empty,
                         ReadOptionalString(payload, "workspaceMode"),
                         Guid.TryParse(ReadOptionalString(payload, "modelProfileId"), out var modelProfileId) ? modelProfileId : null,
@@ -400,7 +400,7 @@ internal sealed class WebViewMessageRouter : IDisposable
                     return null;
                 }
             case "stop-generation":
-                _viewModel.StopSelectedConversation();
+                _shell.ChatSession.StopSelectedConversation();
                 return null;
             case "tool-approval/get-state":
                 _hostChannel.PostResponse(_approvals.Capture(ReadOptionalString(payload, "requestId")));
@@ -415,7 +415,7 @@ internal sealed class WebViewMessageRouter : IDisposable
                 ResolveUserQuestion(payload);
                 return null;
             case "new-chat":
-                await _viewModel.StartNewConversationAsync(ReadBoolean(payload, "keepWorkspace"));
+                await _shell.Navigation.StartNewConversationAsync(ReadBoolean(payload, "keepWorkspace"));
                 return null;
             case "select-conversation":
                 await SelectConversationAsync(payload);
@@ -430,10 +430,10 @@ internal sealed class WebViewMessageRouter : IDisposable
                 await DeleteConversationsAsync(payload);
                 return null;
             case "select-agent":
-                await _viewModel.SelectAgentAsync(ReadOptionalString(payload, "agentId"));
+                await _shell.Composer.SelectAgentAsync(ReadOptionalString(payload, "agentId"));
                 return null;
             case "select-tool-permission-mode":
-                await _viewModel.SelectToolPermissionModeAsync(ReadOptionalString(payload, "mode"));
+                await _shell.Composer.SelectToolPermissionModeAsync(ReadOptionalString(payload, "mode"));
                 return null;
             case "open-link":
                 return new WebViewHostCommand(WebViewHostCommandKind.OpenLink, ReadOptionalString(payload, "href"));
@@ -600,13 +600,13 @@ internal sealed class WebViewMessageRouter : IDisposable
     }
 
     private Task SelectConversationAsync(JsonElement payload)
-        => _viewModel.SelectConversationAsync(ReadRequiredGuid(payload, "conversationId"));
+        => _shell.Navigation.SelectConversationAsync(ReadRequiredGuid(payload, "conversationId"));
 
     private Task DeleteConversationAsync(JsonElement payload)
-        => _viewModel.DeleteConversationAsync(ReadRequiredGuid(payload, "conversationId"), ReadBoolean(payload, "removeManagedWorktree"));
+        => _shell.Navigation.DeleteConversationAsync(ReadRequiredGuid(payload, "conversationId"), ReadBoolean(payload, "removeManagedWorktree"));
 
     private Task RenameConversationAsync(JsonElement payload)
-        => _viewModel.RenameConversationAsync(ReadRequiredGuid(payload, "conversationId"), ReadRequiredString(payload, "title"));
+        => _shell.Navigation.RenameConversationAsync(ReadRequiredGuid(payload, "conversationId"), ReadRequiredString(payload, "title"));
 
     private Task DeleteConversationsAsync(JsonElement payload)
     {
@@ -615,7 +615,7 @@ internal sealed class WebViewMessageRouter : IDisposable
         var ids = values.EnumerateArray().Select(item => item.ValueKind == JsonValueKind.String &&
             Guid.TryParse(item.GetString(), out var id) && id != Guid.Empty ? id :
             throw new ArgumentException("Every conversation id must be a non-empty GUID.")).ToArray();
-        return _viewModel.DeleteConversationsAsync(ids);
+        return _shell.Navigation.DeleteConversationsAsync(ids);
     }
 
     private static Guid ReadRequiredGuid(JsonElement payload, string property)

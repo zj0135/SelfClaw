@@ -18,9 +18,10 @@ using SelfClaw.Application.Workspace;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Shell;
 using SelfClaw.Presentation.Transcript;
+using SelfClaw.Presentation.Workspace;
 
 namespace SelfClaw.Tests.Desktop.ViewModels;
 
@@ -31,7 +32,7 @@ public sealed class MainWindowViewModelSubmissionTests
     {
         using var harness = await Harness.CreateAsync(CreateConversation(Guid.NewGuid(), DateTimeOffset.UtcNow));
 
-        var result = await harness.ViewModel.SubmitPromptAsync("first prompt");
+        var result = await harness.Shell.Composer.SubmitPromptAsync("first prompt");
 
         result.Accepted.Should().BeTrue();
         harness.Inputs.Submissions.Should().ContainSingle().Which.Prompt.Should().Be("first prompt");
@@ -46,7 +47,7 @@ public sealed class MainWindowViewModelSubmissionTests
         var stale = DateTimeOffset.UtcNow.AddDays(-30);
         using var harness = await Harness.CreateAsync(CreateConversation(Guid.NewGuid(), stale));
 
-        (await harness.ViewModel.SubmitPromptAsync("follow up")).Accepted.Should().BeTrue();
+        (await harness.Shell.Composer.SubmitPromptAsync("follow up")).Accepted.Should().BeTrue();
 
         var published = harness.LastNavigationTimestamp();
         published.Should().BeAfter(DateTimeOffset.UtcNow.AddMinutes(-5));
@@ -58,13 +59,13 @@ public sealed class MainWindowViewModelSubmissionTests
     public async Task SubmitPromptAsync_keeps_a_title_that_changed_outside_the_composer_snapshot()
     {
         using var harness = await Harness.CreateAsync(CreateConversation(Guid.NewGuid(), DateTimeOffset.UtcNow));
-        await harness.ViewModel.RenameConversationAsync(harness.Conversation.Id, "Summarized title");
+        await harness.Shell.Navigation.RenameConversationAsync(harness.Conversation.Id, "Summarized title");
 
-        (await harness.ViewModel.SubmitPromptAsync("steer the running turn")).Accepted.Should().BeTrue();
+        (await harness.Shell.Composer.SubmitPromptAsync("steer the running turn")).Accepted.Should().BeTrue();
 
         harness.LastNavigationTitle().Should().Be("Summarized title",
             "a second message must not resurrect the staleness of the composer's conversation snapshot");
-        harness.ViewModel.SelectedConversation!.Title.Should().Be("Summarized title",
+        harness.Shell.Navigation.SelectedConversation!.Title.Should().Be("Summarized title",
             "the selected conversation must follow the reloaded record, not the snapshot it was selected with");
     }
 
@@ -138,26 +139,24 @@ public sealed class MainWindowViewModelSubmissionTests
         private readonly AgentActivityCoordinator _activityCoordinator;
         private readonly ConversationRunCoordinator _runs;
         private readonly TranscriptDelivery _delivery;
-        private readonly TranscriptPublisher _transcriptPublisher;
 
         private Harness(ConversationRecord conversation, string storageRoot, AgentActivityCoordinator activityCoordinator,
-            ConversationRunCoordinator runs, TranscriptDelivery delivery, TranscriptPublisher transcriptPublisher,
-            FakeConversationInputCoordinator inputs, MainWindowViewModel viewModel, List<string> hostMessages)
+            ConversationRunCoordinator runs, TranscriptDelivery delivery,
+            FakeConversationInputCoordinator inputs, ShellViewModel shell, List<string> hostMessages)
         {
             Conversation = conversation;
             _storageRoot = storageRoot;
             _activityCoordinator = activityCoordinator;
             _runs = runs;
             _delivery = delivery;
-            _transcriptPublisher = transcriptPublisher;
             Inputs = inputs;
-            ViewModel = viewModel;
+            Shell = shell;
             HostMessages = hostMessages;
         }
 
         public ConversationRecord Conversation { get; }
         public FakeConversationInputCoordinator Inputs { get; }
-        public MainWindowViewModel ViewModel { get; }
+        public ShellViewModel Shell { get; }
         public List<string> HostMessages { get; }
 
         public static async Task<Harness> CreateAsync(ConversationRecord conversation)
@@ -190,42 +189,38 @@ public sealed class MainWindowViewModelSubmissionTests
             });
             var uiDispatcher = new ImmediateUiDispatcher();
             var timerFactory = new ManualUiTimerFactory();
-            delivery = new TranscriptDelivery(channel, timerFactory);
-            channel.MarkReady();
-            var transcriptPublisher = new TranscriptPublisher(
-                projection,
-                delivery,
-                uiDispatcher,
-                timerFactory);
-            var sessions = new ConversationSessionCoordinator(repository, turns, new EmptyConversationCompactionRepository(), runs, transcriptPublisher);
+            var transcriptSignal = new TranscriptChangeSignal();
+            var selectionState = new ShellSelectionState();
+            var sessions = new ConversationSessionCoordinator(repository, turns, new EmptyConversationCompactionRepository(), runs, transcriptSignal);
             var titleService = new ConversationTitleService(
                 new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),
                 repository,
                 NullLogger<ConversationTitleService>.Instance);
             var workspaces = new ConversationWorkspaceService(repository);
-            var viewModel = new MainWindowViewModel(
-                repository,
-                runs, inputs,
-                sessions,
-                activityCoordinator,
-                transcriptPublisher,
-                new AgentSettingsService(new DesktopAgentDefinitionService(storagePaths),
-                    new SubagentDefinitionCatalog(storagePaths),
-                    new EmptyExtensionSettingsService(), new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier()),
-                new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier(),
-                workspaces,
+            var changes = new SelfClaw.Infrastructure.Extensions.ExtensionStateChangeNotifier();
+            var agentSettings = new AgentSettingsService(new DesktopAgentDefinitionService(storagePaths),
+                new SubagentDefinitionCatalog(storagePaths),
+                new EmptyExtensionSettingsService(), changes);
+            var workspaceSelector = new WorkspaceSelectorViewModel(workspaces, selectionState, dispatcher: uiDispatcher);
+            var composer = new ComposerViewModel(agentSettings, runs, inputs, workspaces, repository, workspaceSelector,
+                selectionState, NullLogger<ComposerViewModel>.Instance, uiDispatcher);
+            var navigation = new ConversationNavigationViewModel(repository, sessions, activityCoordinator,
                 new ConversationDeletionService(runs, sessions, new NoOpSubagentConversationLifecycle(), workspaces, repository),
-                titleService,
-                NullLogger<MainWindowViewModel>.Instance);
+                titleService, workspaceSelector, composer, selectionState, NullLogger<ConversationNavigationViewModel>.Instance, uiDispatcher);
+            var chatSession = new ChatSessionViewModel(transcriptSignal, selectionState, sessions, runs, inputs,
+                projection, workspaceSelector, composer, navigation, uiDispatcher, timerFactory, NullLogger<ChatSessionViewModel>.Instance);
+            delivery = new TranscriptDelivery(channel, timerFactory, chatSession);
+            channel.MarkReady();
+            var shell = new ShellViewModel(workspaceSelector, navigation, chatSession, composer, selectionState, changes, uiDispatcher);
 
-            var harness = new Harness(conversation, storageRoot, activityCoordinator, runs, delivery, transcriptPublisher,
-                inputs, viewModel, hostMessages);
+            var harness = new Harness(conversation, storageRoot, activityCoordinator, runs, delivery,
+                inputs, shell, hostMessages);
             try
             {
-                await viewModel.InitializeAsync();
+                await shell.InitializeAsync();
                 repository.CompleteMessages(conversation.Id, []);
                 repository.CompleteToolRuns(conversation.Id, []);
-                await viewModel.SelectConversationAsync(conversation.Id);
+                await shell.Navigation.SelectConversationAsync(conversation.Id);
                 return harness;
             }
             catch
@@ -264,8 +259,7 @@ public sealed class MainWindowViewModelSubmissionTests
 
         public void Dispose()
         {
-            ViewModel.Dispose();
-            _transcriptPublisher.Dispose();
+            Shell.Dispose();
             _delivery.Dispose();
             _runs.Dispose();
             _activityCoordinator.Dispose();

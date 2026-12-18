@@ -9,7 +9,13 @@ using SelfClaw.Infrastructure;
 using SelfClaw.Platform.Windows;
 using SelfClaw.Presentation;
 using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Approvals;
+using SelfClaw.Presentation.ConversationInputs;
+using SelfClaw.Presentation.Questions;
+using SelfClaw.Presentation.Shell;
+using SelfClaw.Presentation.Terminal;
 using SelfClaw.Presentation.Transcript;
+using SelfClaw.Presentation.Workspace;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Presentation;
@@ -69,7 +75,6 @@ public sealed class PresentationServiceCollectionExtensionsTests
             services.AddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
             services.AddSingleton<IUiTimerFactory, ManualUiTimerFactory>();
             services.AddSingleton<IFileDialogService, FakeFileDialogService>();
-            services.AddSingleton<ITranscriptChangeSink, NoOpTranscriptChangeSink>();
             services.AddSingleton<IShellActivationTarget, NoOpShellActivationTarget>();
             services.AddSingleton<IShellNavigationTarget, NoOpShellNavigationTarget>();
             services.AddSingleton<IAutomationScheduleRegistrar, NoOpAutomationScheduleRegistrar>();
@@ -87,18 +92,26 @@ public sealed class PresentationServiceCollectionExtensionsTests
             second.Should().NotBeSameAs(first);
             provider.GetRequiredService<ActivityPanelProjection>().Should().NotBeNull();
             provider.GetRequiredService<ActivityPanelSnapshotBuilder>().Should().NotBeNull();
+
+            var shell = provider.GetRequiredService<ShellViewModel>();
+            shell.Workspaces.Should().BeSameAs(provider.GetRequiredService<WorkspaceSelectorViewModel>());
+            shell.Navigation.Should().BeSameAs(provider.GetRequiredService<ConversationNavigationViewModel>());
+            shell.ChatSession.Should().BeSameAs(provider.GetRequiredService<ChatSessionViewModel>());
+            shell.Composer.Should().BeSameAs(provider.GetRequiredService<ComposerViewModel>());
+            provider.GetRequiredService<IWorkspaceSelectionController>().Should().BeSameAs(shell.Workspaces);
+            provider.GetRequiredService<IActivityPanelScopeSource>().Should().BeSameAs(shell.Navigation);
+            provider.GetRequiredService<ITranscriptChangeSink>().Should().NotBeNull();
+            provider.GetRequiredService<ToolApprovalViewModel>().Should().NotBeNull();
+            provider.GetRequiredService<UserQuestionViewModel>().Should().NotBeNull();
+            provider.GetRequiredService<ConversationQueueViewModel>().Should().NotBeNull();
+            provider.GetRequiredService<ActivityPanelViewModel>().Should().NotBeNull();
+            provider.GetRequiredService<TerminalPaneViewModel>().Should().NotBeNull();
         }
         finally
         {
             SqliteTestPools.ClearFor(paths.DatabasePath);
             if (Directory.Exists(root)) Directory.Delete(root, recursive: true);
         }
-    }
-
-    private sealed class NoOpTranscriptChangeSink : ITranscriptChangeSink
-    {
-        public void RequestStreamingPublish(bool autoScroll) { }
-        public void PublishNow(bool autoScroll) { }
     }
 
     private sealed class NoOpShellNavigationTarget : IShellNavigationTarget

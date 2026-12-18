@@ -10,39 +10,22 @@ internal static class ConversationQueueStateFormatter
     internal const int MaximumSnapshotBytes = 256 * 1024;
 
     internal static ConversationQueueStateResponse Create(Guid subscriptionId, ConversationInputQueueState state, string? requestId)
+        => Create(subscriptionId, ConversationQueueViewModel.ProjectState(state), requestId);
+
+    internal static ConversationQueueStateResponse Create(Guid subscriptionId, ConversationQueueState queueState, string? requestId)
     {
-        var queueState = CreatePresentationState(state);
         var payload = ToResponse(subscriptionId, queueState, requestId);
         while (WebViewHostChannel.SerializeToUtf8Bytes(payload).Length > MaximumSnapshotBytes)
         {
-            if (payload.Items.Count == 0) throw new InvalidOperationException("Queue response metadata exceeds its limit.");
+            if (payload.Items.Count == 0)
+            {
+                throw new InvalidOperationException("Queue response metadata exceeds its limit.");
+            }
+
             payload = payload with { Items = payload.Items.Take(payload.Items.Count - 1).ToArray(), Truncated = true };
         }
+
         return payload;
-    }
-
-    internal static ConversationQueueState CreatePresentationState(ConversationInputQueueState state)
-    {
-        var items = state.Items.Select(item => new ConversationQueueItem(
-            item.InputId,
-            item.Sequence,
-            item.Kind.ToString().ToLowerInvariant(),
-            item.Status.ToString().ToLowerInvariant(),
-            item.Revision,
-            Limit(item.Preview, 200) ?? string.Empty,
-            Limit(item.ReasonCode, 128),
-            Limit(item.ErrorMessage, 1024),
-            item.AttachmentCount)).ToArray();
-
-        return new ConversationQueueState(
-            state.ConversationId,
-            state.QueueRevision,
-            state.Paused,
-            Limit(state.PauseReason, 1024),
-            state.CanSteer,
-            Limit(state.SteerReason, 128),
-            state.SteerTargetTurnId,
-            items);
     }
 
     private static ConversationQueueStateResponse ToResponse(Guid subscriptionId, ConversationQueueState state, string? requestId)

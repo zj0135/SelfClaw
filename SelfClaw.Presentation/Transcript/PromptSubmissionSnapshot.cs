@@ -1,6 +1,6 @@
 using SelfClaw.Core.Models;
 
-namespace SelfClaw.Desktop.ViewModels;
+namespace SelfClaw.Presentation.Transcript;
 
 internal sealed record PromptSubmissionSnapshot(
     string Prompt,

@@ -1,4 +1,4 @@
-namespace SelfClaw.Desktop.ViewModels;
+namespace SelfClaw.Presentation.Transcript;
 
 public sealed record PromptSubmissionResult(
     bool Accepted,

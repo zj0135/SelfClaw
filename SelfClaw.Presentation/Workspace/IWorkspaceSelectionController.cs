@@ -1,6 +1,6 @@
 using SelfClaw.Core.Models;
 
-namespace SelfClaw.Desktop.Services.Workspace.Abstractions;
+namespace SelfClaw.Presentation.Workspace;
 
 public interface IWorkspaceSelectionController
 {

@@ -123,9 +123,11 @@ public sealed class ConversationInputReviewRegressionTests
         var posted = new List<string>();
         channel.Attach(posted.Add);
         var uiDispatcher = new ImmediateUiDispatcher();
-        using var publisher = new ConversationInputPublisher(h.Fixture.Inputs, h.Changes, h.Runs, channel,
-            uiDispatcher,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger<ConversationInputPublisher>.Instance);
+        using var queueViewModel = new SelfClaw.Presentation.ConversationInputs.ConversationQueueViewModel(
+            h.Fixture.Inputs, h.Changes, h.Runs, uiDispatcher,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<SelfClaw.Presentation.ConversationInputs.ConversationQueueViewModel>.Instance,
+            h.Service);
+        using var publisher = new ConversationInputPublisher(queueViewModel, channel);
         var bridge = new ConversationInputBridge(h.Service, publisher, channel, uiDispatcher);
         using var payload = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new {
             requestId = "review", subscriptionId = Guid.NewGuid().ToString("D"), conversationId = id

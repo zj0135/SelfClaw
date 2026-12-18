@@ -26,9 +26,13 @@ public sealed class TranscriptPublisherTests
             using var delivery = new TranscriptDelivery(channel, timerFactory);
             channel.Attach(messages.Add);
             channel.MarkReady();
-            using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
             var captures = 0;
-            publisher.Attach(autoScroll => { captures++; return CreateRequest("current", autoScroll); });
+            using var chatSession = new ChatSessionViewModel(
+                new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()),
+                uiDispatcher,
+                timerFactory,
+                autoScroll => { captures++; return CreateRequest("current", autoScroll); });
+            chatSession.RenderStateChanged += delivery.Publish;
             var failures = new List<Exception>();
             DispatcherUnhandledExceptionEventHandler onFailure = (_, args) => { failures.Add(args.Exception); args.Handled = true; };
             dispatcher.UnhandledException += onFailure;
@@ -37,10 +41,10 @@ public sealed class TranscriptPublisherTests
                 // Keep the dispatcher paused until publication is queued, then dispose before it can run.
                 Task.Run(() =>
                 {
-                    if (streaming) publisher.RequestStreamingPublish(false);
-                    else publisher.PublishNow(false);
+                    if (streaming) chatSession.RequestStreamingPublish(false);
+                    else chatSession.PublishNow(false);
                 }).GetAwaiter().GetResult();
-                publisher.Dispose();
+                chatSession.Dispose();
                 await dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                 failures.Should().BeEmpty();
                 captures.Should().Be(0);
@@ -69,15 +73,19 @@ public sealed class TranscriptPublisherTests
                 Path.Combine(storageRoot, "selfclaw.db"),
                 Path.Combine(storageRoot, "secrets")),
             new WebViewVirtualHostAssetResolver());
-        using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var agentName = "first";
-        publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
+        using var chatSession = new ChatSessionViewModel(
+            projection,
+            uiDispatcher,
+            timerFactory,
+            autoScroll => CreateRequest(agentName, autoScroll));
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.RequestStreamingPublish(false);
+        chatSession.RequestStreamingPublish(false);
         delivery.Acknowledge(ReadRevision(hostMessages[^1])).Should().BeTrue();
         agentName = "latest";
-        publisher.RequestStreamingPublish(false);
-        publisher.PublishNow(true);
+        chatSession.RequestStreamingPublish(false);
+        chatSession.PublishNow(true);
 
         hostMessages.Should().HaveCount(2);
         using var payload = JsonDocument.Parse(hostMessages[^1]);
@@ -95,14 +103,18 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(hostMessages.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var agentName = "first";
-        publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
+        using var chatSession = new ChatSessionViewModel(
+            new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()),
+            uiDispatcher,
+            timerFactory,
+            autoScroll => CreateRequest(agentName, autoScroll));
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.RequestStreamingPublish(false);
+        chatSession.RequestStreamingPublish(false);
         delivery.Acknowledge(ReadRevision(hostMessages.Single())).Should().BeTrue();
         agentName = "coalesced";
-        publisher.RequestStreamingPublish(true);
+        chatSession.RequestStreamingPublish(true);
 
         hostMessages.Should().ContainSingle();
         var streamingTimer = timerFactory.Timers[1];
@@ -132,13 +144,17 @@ public sealed class TranscriptPublisherTests
                 Path.Combine(storageRoot, "selfclaw.db"),
                 Path.Combine(storageRoot, "secrets")),
             new WebViewVirtualHostAssetResolver());
-        using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var agentName = "first";
-        publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
+        using var chatSession = new ChatSessionViewModel(
+            projection,
+            uiDispatcher,
+            timerFactory,
+            autoScroll => CreateRequest(agentName, autoScroll));
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
         agentName = "latest";
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
         channel.MarkReady();
 
         hostMessages.Should().ContainSingle();
@@ -163,11 +179,15 @@ public sealed class TranscriptPublisherTests
                 Path.Combine(storageRoot, "selfclaw.db"),
                 Path.Combine(storageRoot, "secrets")),
             new WebViewVirtualHostAssetResolver());
-        using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var request = CreateRequest("build", false) with { IsBusy = true, IsContinuation = true };
-        publisher.Attach(_ => request);
+        using var chatSession = new ChatSessionViewModel(
+            projection,
+            uiDispatcher,
+            timerFactory,
+            _ => request);
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
 
         using var payload = JsonDocument.Parse(hostMessages.Single());
         payload.RootElement.GetProperty("type").GetString().Should().Be("replaceState");
@@ -185,17 +205,21 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var turn = new SelfClaw.Core.Models.ConversationTurnRecord(Guid.NewGuid(), Guid.NewGuid(),
             SelfClaw.Core.Runtime.AgentExecutionMode.Direct, SelfClaw.Core.Runtime.DirectTurnOrigin.Interactive,
             SelfClaw.Core.Models.ConversationTurnStatus.Running, now);
         var request = CreateRequest("build", false) with { Turns = [turn] };
-        publisher.Attach(_ => request);
-        publisher.PublishNow(false);
+        using var chatSession = new ChatSessionViewModel(
+            new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()),
+            uiDispatcher,
+            timerFactory,
+            _ => request);
+        chatSession.RenderStateChanged += delivery.Publish;
+        chatSession.PublishNow(false);
         delivery.Acknowledge(ReadRevision(sent.Single())).Should().BeTrue();
         request = request with { Turns = [turn with { Status = SelfClaw.Core.Models.ConversationTurnStatus.Failed, ErrorMessage = "no output", CompletedAtUtc = now }] };
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
         using var payload = JsonDocument.Parse(sent.Last());
         payload.RootElement.GetProperty("type").GetString().Should().Be("patchState");
         var changed = payload.RootElement.GetProperty("upsertItems").EnumerateArray().Single();
@@ -215,13 +239,17 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var firstTurn = UsageTurn(now, inputTokens: 1_000, outputTokens: 100);
         var request = CreateRequest("build", false) with { Turns = [firstTurn] };
-        publisher.Attach(_ => request);
+        using var chatSession = new ChatSessionViewModel(
+            new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()),
+            uiDispatcher,
+            timerFactory,
+            _ => request);
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
         delivery.Acknowledge(ReadRevision(sent.Single())).Should().BeTrue();
 
         using var replace = JsonDocument.Parse(sent.Single());
@@ -229,7 +257,7 @@ public sealed class TranscriptPublisherTests
         AssertUsage(replace.RootElement.GetProperty("usage"), 1_000, 100, 1_000);
 
         request = request with { Turns = [firstTurn, UsageTurn(now.AddMinutes(1), inputTokens: 500, outputTokens: 50)] };
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
 
         using var patch = JsonDocument.Parse(sent.Last());
         patch.RootElement.GetProperty("type").GetString().Should().Be("patchState");
@@ -246,7 +274,6 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var conversationId = Guid.NewGuid();
         var messageId = Guid.NewGuid();
@@ -267,9 +294,14 @@ public sealed class TranscriptPublisherTests
             SelfClaw.Core.Models.ToolExecutionStatus.Completed, "Updated plan (0/1)", "call-1", 8, now, now,
             MessageId: messageId);
         var request = CreateRequest("build", false) with { Messages = [message], Turns = [turn], ToolRuns = [toolRun] };
-        publisher.Attach(_ => request);
+        using var chatSession = new ChatSessionViewModel(
+            new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()),
+            uiDispatcher,
+            timerFactory,
+            _ => request);
+        chatSession.RenderStateChanged += delivery.Publish;
 
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
         delivery.Acknowledge(ReadRevision(sent.Single())).Should().BeTrue();
 
         using (var replace = JsonDocument.Parse(sent.Single()))
@@ -281,7 +313,7 @@ public sealed class TranscriptPublisherTests
         }
 
         request = request with { SelectedAgentName = "next" };
-        publisher.PublishNow(false);
+        chatSession.PublishNow(false);
 
         using var patch = JsonDocument.Parse(sent.Last());
         patch.RootElement.GetProperty("type").GetString().Should().Be("patchState");

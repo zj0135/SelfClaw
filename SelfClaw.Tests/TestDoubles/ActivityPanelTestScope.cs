@@ -1,5 +1,5 @@
 using System.ComponentModel;
-using SelfClaw.Desktop.Services.Activities;
+using SelfClaw.Presentation.Activities;
 
 namespace SelfClaw.Tests.TestDoubles;
 

@@ -4,7 +4,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.Git;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Desktop.Services.Workspace.Abstractions;
+using SelfClaw.Presentation.Workspace;
 
 namespace SelfClaw.Tests.Desktop.Services.Git;
 

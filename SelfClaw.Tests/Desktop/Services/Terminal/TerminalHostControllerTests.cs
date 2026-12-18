@@ -4,6 +4,7 @@ using SelfClaw.Application.Terminal;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Terminal;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Terminal;
@@ -21,7 +22,8 @@ public sealed class TerminalHostControllerTests
         var timerFactory = new ManualUiTimerFactory();
         var uiDispatcher = new ImmediateUiDispatcher();
         var sessionController = new TerminalSessionController(factory, uiDispatcher, timerFactory);
-        var controller = new TerminalHostController(sessionController, channel, uiDispatcher);
+        await using var paneViewModel = new TerminalPaneViewModel(sessionController, uiDispatcher);
+        var controller = new TerminalHostController(paneViewModel, channel);
         using var ready = JsonDocument.Parse("""
             { "cols": 80, "rows": 30 }
             """);
@@ -61,6 +63,7 @@ public sealed class TerminalHostControllerTests
         session.Disposed.Should().BeFalse("closing the drawer keeps the shell session alive");
 
         controller.Dispose();
+        await paneViewModel.DisposeAsync();
         timerFactory.Timers.Single().IsDisposed.Should().BeTrue();
         session.Disposed.Should().BeTrue();
         messages.Should().Contain(message => message.Contains("terminal-state", StringComparison.Ordinal));
@@ -79,7 +82,8 @@ public sealed class TerminalHostControllerTests
         };
         var uiDispatcher = new ImmediateUiDispatcher();
         var sessionController = new TerminalSessionController(factory, uiDispatcher, new ManualUiTimerFactory());
-        var controller = new TerminalHostController(sessionController, channel, uiDispatcher);
+        await using var paneViewModel = new TerminalPaneViewModel(sessionController, uiDispatcher);
+        var controller = new TerminalHostController(paneViewModel, channel);
         using var payload = JsonDocument.Parse("{}");
 
         (await controller.TryHandleMessageAsync("terminal-ready", payload.RootElement)).Should().BeTrue();

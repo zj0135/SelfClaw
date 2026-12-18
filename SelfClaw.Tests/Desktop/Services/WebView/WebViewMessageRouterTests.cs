@@ -33,10 +33,13 @@ using SelfClaw.Desktop.Services.Terminal;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Workspace;
-using SelfClaw.Desktop.Services.Workspace.Abstractions;
-using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Presentation.Approvals;
+using SelfClaw.Presentation.Questions;
+using SelfClaw.Presentation.Shell;
+using SelfClaw.Presentation.Terminal;
 using SelfClaw.Presentation.Transcript;
+using SelfClaw.Presentation.Workspace;
 
 namespace SelfClaw.Tests.Desktop.Services.WebView;
 
@@ -593,11 +596,14 @@ public sealed class WebViewMessageRouterTests
     private sealed class RouterTestContext : IDisposable
     {
         private readonly string _storageRoot;
-        private readonly TranscriptPublisher _transcriptPublisher;
+        private readonly ShellViewModel _shell;
         private readonly TranscriptDelivery _transcriptDelivery;
+        private readonly ToolApprovalViewModel _approvalViewModel;
         private readonly SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter _approvalPresenter;
+        private readonly UserQuestionViewModel _questionViewModel;
         private readonly SelfClaw.Desktop.Services.Questions.UserQuestionPresenter _questionPresenter;
         private readonly AgentActivityCoordinator _activityCoordinator;
+        private readonly TerminalPaneViewModel _terminalPaneViewModel;
         private readonly TerminalHostController _terminalHostController;
         private readonly ConversationSessionCoordinator _sessions;
         private readonly ConversationRunCoordinator _runs;
@@ -632,22 +638,13 @@ public sealed class WebViewMessageRouterTests
             var uiDispatcher = new ImmediateUiDispatcher();
             var timerFactory = new ManualUiTimerFactory();
             var assetUriResolver = new WebViewVirtualHostAssetResolver();
-            _transcriptDelivery = new TranscriptDelivery(HostChannel, timerFactory);
-            _transcriptPublisher = new TranscriptPublisher(
-                new TranscriptProjection(storagePaths, assetUriResolver),
-                _transcriptDelivery,
-                uiDispatcher,
-                timerFactory);
-            var fileDialogs = new FakeFileDialogService();
-            var attachmentBridge = new AttachmentBridge(
-                new AttachmentAppService(new AttachmentStore(storagePaths), fileDialogs, storagePaths),
-                assetUriResolver,
-                HostChannel,
-                uiDispatcher);
+            var transcriptSignal = new TranscriptChangeSignal();
+            var selectionState = new ShellSelectionState();
+            var projection = new TranscriptProjection(storagePaths, assetUriResolver);
             var turns = new RecordingConversationTurnRepository(ConversationRepository);
             var inputs = new EmptyConversationInputRepository();
             _runs = new ConversationRunCoordinator(inputs, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
-            _sessions = new ConversationSessionCoordinator(ConversationRepository, turns, new EmptyConversationCompactionRepository(), _runs, _transcriptPublisher);
+            _sessions = new ConversationSessionCoordinator(ConversationRepository, turns, new EmptyConversationCompactionRepository(), _runs, transcriptSignal);
             var titleService = new ConversationTitleService(
                 new SelfClaw.Tests.TestDoubles.NoOpConversationTitleGenerator(),
                 ConversationRepository,
@@ -659,21 +656,58 @@ public sealed class WebViewMessageRouterTests
                 Unused<IExtensionSettingsService>(), ExtensionStateChangeNotifier);
             var workspaces = new ConversationWorkspaceService(ConversationRepository);
             Inputs = new SelfClaw.Tests.TestDoubles.FakeConversationInputCoordinator();
-            var viewModel = new MainWindowViewModel(
-                ConversationRepository,
+            var workspaceSelector = new WorkspaceSelectorViewModel(workspaces, selectionState, dispatcher: uiDispatcher);
+            var composer = new ComposerViewModel(
+                agentSettings,
                 _runs,
                 Inputs,
+                workspaces,
+                ConversationRepository,
+                workspaceSelector,
+                selectionState,
+                NullLogger<ComposerViewModel>.Instance,
+                uiDispatcher);
+            var navigation = new ConversationNavigationViewModel(
+                ConversationRepository,
                 _sessions,
                 _activityCoordinator,
-                _transcriptPublisher,
-                agentSettings,
-                ExtensionStateChangeNotifier,
-                workspaces,
                 new ConversationDeletionService(_runs, _sessions, new SelfClaw.Tests.TestDoubles.NoOpSubagentConversationLifecycle(), workspaces, ConversationRepository),
                 titleService,
-                NullLogger<MainWindowViewModel>.Instance);
-            viewModel.InitializeAsync().GetAwaiter().GetResult();
+                workspaceSelector,
+                composer,
+                selectionState,
+                NullLogger<ConversationNavigationViewModel>.Instance,
+                uiDispatcher);
+            var chatSession = new ChatSessionViewModel(
+                transcriptSignal,
+                selectionState,
+                _sessions,
+                _runs,
+                Inputs,
+                projection,
+                workspaceSelector,
+                composer,
+                navigation,
+                uiDispatcher,
+                timerFactory,
+                NullLogger<ChatSessionViewModel>.Instance);
+            _transcriptDelivery = new TranscriptDelivery(HostChannel, timerFactory, chatSession);
+            _shell = new ShellViewModel(
+                workspaceSelector,
+                navigation,
+                chatSession,
+                composer,
+                selectionState,
+                ExtensionStateChangeNotifier,
+                uiDispatcher);
+            _shell.InitializeAsync().GetAwaiter().GetResult();
 
+            var fileDialogs = new FakeFileDialogService();
+            var attachmentBridge = new AttachmentBridge(
+                new AttachmentAppService(new AttachmentStore(storagePaths), fileDialogs, storagePaths),
+                assetUriResolver,
+                HostChannel,
+                uiDispatcher);
             var providerSettings = new RouterAiProviderSettingsService();
             var aiProviderBridge = new AiProviderSettingsBridge(providerSettings, providerSettings);
             var extensionWorkbench = new ExtensionWorkbenchService(
@@ -690,15 +724,16 @@ public sealed class WebViewMessageRouterTests
                 Unused<ITerminalSessionFactory>(),
                 uiDispatcher,
                 timerFactory);
+            _terminalPaneViewModel = new TerminalPaneViewModel(terminalSessionController, uiDispatcher);
             _terminalHostController = new TerminalHostController(
-                terminalSessionController,
-                HostChannel,
-                uiDispatcher);
-            _approvalPresenter = new SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter(approvalHandler, _activityCoordinator,
-                new NullHostNotificationService(), HostChannel, uiDispatcher);
+                _terminalPaneViewModel,
+                HostChannel);
+            _approvalViewModel = new ToolApprovalViewModel(
+                approvalHandler, _activityCoordinator, uiDispatcher, new NullHostNotificationService());
+            _approvalPresenter = new SelfClaw.Desktop.Services.Tools.ToolApprovalPresenter(_approvalViewModel, HostChannel);
             Questions = questionHandler;
-            _questionPresenter = new SelfClaw.Desktop.Services.Questions.UserQuestionPresenter(
-                questionHandler, _activityCoordinator, HostChannel, uiDispatcher);
+            _questionViewModel = new UserQuestionViewModel(questionHandler, _activityCoordinator, uiDispatcher);
+            _questionPresenter = new SelfClaw.Desktop.Services.Questions.UserQuestionPresenter(_questionViewModel, HostChannel);
             Router = new WebViewMessageRouter(
                 aiProviderBridge,
                 extensionBridge,
@@ -720,16 +755,16 @@ public sealed class WebViewMessageRouterTests
                     uiDispatcher,
                     Microsoft.Extensions.Logging.Abstractions.NullLogger<SelfClaw.Desktop.Services.Network.NetworkProxySettingsBridge>.Instance),
                 new WorkspaceSelectionBridge(
-                    viewModel,
+                    workspaceSelector,
                     Unused<IFileDialogService>(),
                     Unused<IWorkspaceToolService>()),
                 _terminalHostController,
-                viewModel,
+                _shell,
                 _approvalPresenter,
                 _questionPresenter,
                 HostChannel,
                 _transcriptDelivery,
-                gitDiffBridge: new GitDiffBridge(viewModel, Unused<IGitDiffQuery>()),
+                gitDiffBridge: new GitDiffBridge(workspaceSelector, Unused<IGitDiffQuery>()),
                 attachmentBridge: attachmentBridge);
         }
 
@@ -759,12 +794,15 @@ public sealed class WebViewMessageRouterTests
         {
             Router.Dispose();
             _approvalPresenter.Dispose();
+            _approvalViewModel.Dispose();
             _questionPresenter.Dispose();
+            _questionViewModel.Dispose();
             _runs.Dispose();
             _sessions.Dispose();
             _terminalHostController.Dispose();
+            _terminalPaneViewModel.Dispose();
             _activityCoordinator.Dispose();
-            _transcriptPublisher.Dispose();
+            _shell.Dispose();
             _transcriptDelivery.Dispose();
         }
     }

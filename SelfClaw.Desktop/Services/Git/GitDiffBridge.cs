@@ -1,7 +1,7 @@
 using System.Text.Json;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Workspace.Abstractions;
+using SelfClaw.Presentation.Workspace;
 
 namespace SelfClaw.Desktop.Services.Git;
 

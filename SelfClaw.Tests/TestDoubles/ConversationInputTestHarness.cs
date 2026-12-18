@@ -32,8 +32,7 @@ namespace SelfClaw.Tests.TestDoubles;
 internal sealed class ConversationInputTestHarness : IDisposable
 {
     private readonly AgentActivityCoordinator _activity;
-    private readonly TranscriptDelivery _delivery;
-    private readonly TranscriptPublisher _publisher;
+    private readonly TranscriptChangeSignal _transcriptSignal;
     private readonly ConversationSessionCoordinator _sessions;
 
     public ConversationInputTestHarness(IAgentChatRuntime? runtime = null,
@@ -46,19 +45,15 @@ internal sealed class ConversationInputTestHarness : IDisposable
         Roots = new SqliteWorkspaceRepository(Fixture.Database);
         var approval = new ToolApprovalCoordinator();
         var questions = new UserQuestionCoordinator();
-        _activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
-        var uiDispatcher = new ImmediateUiDispatcher();
-        var timerFactory = new ManualUiTimerFactory();
-        _delivery = new TranscriptDelivery(new WebViewHostChannel(), timerFactory);
-        _publisher = new TranscriptPublisher(
-            new TranscriptProjection(Fixture.Paths, new WebViewVirtualHostAssetResolver()),
-            _delivery, uiDispatcher, timerFactory);
+        var activity = new AgentActivityCoordinator(approval, questions, NullLogger<AgentActivityCoordinator>.Instance);
+        _activity = activity;
+        _transcriptSignal = new TranscriptChangeSignal();
         Agents = new AgentSettingsService(new DesktopAgentDefinitionService(Fixture.Paths),
             new SubagentDefinitionCatalog(Fixture.Paths), new EmptyExtensionSettingsService(),
             new ExtensionStateChangeNotifier());
         Changes = new ConversationInputChangeNotifier();
         Runs = new ConversationRunCoordinator(Fixture.Inputs, Fixture.Inputs, Changes, NullLogger<ConversationRunCoordinator>.Instance);
-        _sessions = new ConversationSessionCoordinator(Fixture.Conversations, Fixture.Turns, new EmptyConversationCompactionRepository(), Runs, _publisher);
+        _sessions = new ConversationSessionCoordinator(Fixture.Conversations, Fixture.Turns, new EmptyConversationCompactionRepository(), Runs, _transcriptSignal);
         Engine = new ConversationTurnEngine(Fixture.Turns,
             new DesktopTurnFinalizer(Fixture.Turns, NullLogger<DesktopTurnFinalizer>.Instance),
             new ConversationTurnRecorder(Fixture.Conversations, Fixture.Turns, Fixture.Inputs, NullLogger<ConversationTurnRecorder>.Instance),
@@ -138,8 +133,6 @@ internal sealed class ConversationInputTestHarness : IDisposable
         Runs.StopAsync(CancellationToken.None).GetAwaiter().GetResult();
         stopDispatcher.GetAwaiter().GetResult();
         _sessions.Dispose();
-        _publisher.Dispose();
-        _delivery.Dispose();
         _activity.Dispose();
         Fixture.Dispose();
     }

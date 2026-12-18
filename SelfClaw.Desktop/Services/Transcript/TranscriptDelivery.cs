@@ -8,6 +8,7 @@ internal sealed class TranscriptDelivery : IDisposable
 {
     private readonly WebViewHostChannel _channel;
     private readonly IUiTimer _retryTimer;
+    private readonly ChatSessionViewModel? _chatSession;
     private TranscriptRenderState? _latest;
     private TranscriptRenderState? _inFlight;
     private TranscriptRenderState? _acknowledged;
@@ -18,14 +19,26 @@ internal sealed class TranscriptDelivery : IDisposable
     private bool _exhausted;
     private bool _disposed;
 
-    public TranscriptDelivery(WebViewHostChannel channel, IUiTimerFactory timerFactory)
+    public TranscriptDelivery(
+        WebViewHostChannel channel,
+        IUiTimerFactory timerFactory,
+        ChatSessionViewModel? chatSession = null)
     {
         ArgumentNullException.ThrowIfNull(channel);
         ArgumentNullException.ThrowIfNull(timerFactory);
         _channel = channel;
+        _chatSession = chatSession;
         _retryTimer = timerFactory.Create(TimeSpan.FromSeconds(2));
         _retryTimer.Tick += OnRetry;
         _channel.ReadyChanged += OnReadyChanged;
+        if (_chatSession is not null)
+        {
+            _chatSession.RenderStateChanged += Publish;
+            if (_chatSession.HasPublishedState)
+            {
+                Publish(_chatSession.CurrentState);
+            }
+        }
     }
 
     public void Publish(TranscriptRenderState state)
@@ -82,6 +95,11 @@ internal sealed class TranscriptDelivery : IDisposable
         _retryTimer.Tick -= OnRetry;
         _retryTimer.Dispose();
         _channel.ReadyChanged -= OnReadyChanged;
+        if (_chatSession is not null)
+        {
+            _chatSession.RenderStateChanged -= Publish;
+        }
+
         _latest = _inFlight = _acknowledged = null;
     }
 
@@ -113,6 +131,7 @@ internal sealed class TranscriptDelivery : IDisposable
         _retryTimer.Start();
         if (!_channel.PostPush(payload)) _retryTimer.Stop();
     }
+
     private static object CreateTranscriptPayload(TranscriptRenderState state, long revision)
         => new
         {

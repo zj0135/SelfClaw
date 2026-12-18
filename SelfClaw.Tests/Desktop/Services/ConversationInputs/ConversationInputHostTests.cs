@@ -9,6 +9,7 @@ using SelfClaw.Desktop.Services.ConversationInputs;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.ConversationInputs;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.ConversationInputs;
@@ -340,9 +341,12 @@ public sealed class ConversationInputHostTests
         public ConversationInputChangeNotifier Changes { get; }
         public ConversationInputBridge Bridge { get; }
         public ConversationInputTestHarness Harness => _harness;
+        public ConversationQueueViewModel QueueViewModel => _queueViewModel ??= new ConversationQueueViewModel(
+            _harness.Fixture.Inputs, Changes, _harness.Runs, _uiDispatcher,
+            NullLogger<ConversationQueueViewModel>.Instance, _harness.Service);
         public ConversationInputPublisher Publisher => _publisher ??= new ConversationInputPublisher(
-            _harness.Fixture.Inputs, Changes, _harness.Runs, _channel, _uiDispatcher,
-            NullLogger<ConversationInputPublisher>.Instance);
+            QueueViewModel, _channel);
+        private ConversationQueueViewModel? _queueViewModel;
         private ConversationInputPublisher? _publisher;
 
         public Task<Guid> CreateConversationAsync()
@@ -416,6 +420,7 @@ public sealed class ConversationInputHostTests
         public void Dispose()
         {
             _publisher?.Dispose();
+            _queueViewModel?.Dispose();
             foreach (var document in _posted) document.Dispose();
             _harness.Dispose();
         }

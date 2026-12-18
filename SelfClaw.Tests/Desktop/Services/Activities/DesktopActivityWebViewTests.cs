@@ -41,11 +41,19 @@ public sealed class DesktopActivityWebViewTests(ITestOutputHelper output)
             using var delivery = new TranscriptDelivery(channel, timerFactory);
             var source = new ActivityPanelTestScope(parent.Id);
             var defaultPaths = StoragePathDefaults.CreateDefault();
-            using var publisher = new ActivityPanelPublisher(activity.Service,
+            using var activityViewModel = new ActivityPanelViewModel(
+                activity.Service,
                 new ActivityPanelSnapshotBuilder(
                     activity.Service,
                     new ActivityPanelProjection(defaultPaths, new WebViewVirtualHostAssetResolver())),
-                source, channel, uiDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
+                source,
+                uiDispatcher,
+                NullLogger<ActivityPanelViewModel>.Instance);
+            using var publisher = new ActivityPanelPublisher(
+                activityViewModel,
+                channel,
+                uiDispatcher,
+                NullLogger<ActivityPanelPublisher>.Instance);
             var bridge = new ActivityPanelBridge(publisher, activity.Service, activity.CreateCoordinator(), channel, uiDispatcher);
             using var webView = new WebView2();
             var window = new Window { Content = webView, Width = 1280, Height = 800, ShowInTaskbar = false, ShowActivated = false, Title = "SelfClaw activity verification" };

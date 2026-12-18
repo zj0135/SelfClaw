@@ -2,16 +2,10 @@ using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Application;
-using SelfClaw.Application.AgentActivity;
-using SelfClaw.Application.Agents;
 using SelfClaw.Application.Automation;
-using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Application.Lifecycle;
-using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Settings;
 using SelfClaw.Application.Subagents;
-using SelfClaw.Application.Terminal;
-using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
 using SelfClaw.Desktop.Services.Activities;
@@ -38,13 +32,16 @@ using SelfClaw.Desktop.Services.Usage;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
 using SelfClaw.Desktop.Services.Workspace;
-using SelfClaw.Desktop.Services.Workspace.Abstractions;
-using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Platform.Windows;
 using SelfClaw.Presentation;
 using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Approvals;
+using SelfClaw.Presentation.ConversationInputs;
+using SelfClaw.Presentation.Questions;
+using SelfClaw.Presentation.Shell;
+using SelfClaw.Presentation.Terminal;
 using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Desktop.Composition;
@@ -54,7 +51,7 @@ internal static class DesktopServiceRegistration
     /// <summary>
     /// Unified explicit composition root for the WPF Desktop host: wires Infrastructure (with
     /// fallback policy sources disabled and subagent coordination required), Windows platform
-    /// adapters, Application orchestration, and the WPF/WebView2 shell.
+    /// adapters, Application orchestration, Presentation ViewModels, and the WPF/WebView2 shell.
     /// </summary>
     internal static IServiceCollection AddSelfClawDesktopHost(
         this IServiceCollection services,
@@ -109,30 +106,20 @@ internal static class DesktopServiceRegistration
                     .HandleTickerAsync(taskId, scheduledForUtc, cancellationToken));
 
         services.AddSingleton<IMediaAssetUriResolver, WebViewVirtualHostAssetResolver>();
+        services.AddSingleton<WebViewHostChannel>();
         services.AddSingleton<ToolApprovalPresenter>();
         services.AddSingleton<UserQuestionPresenter>();
         services.AddSingleton<ConversationInputPublisher>();
         services.AddSingleton<ConversationInputBridge>();
-        services.AddSingleton<WebViewHostChannel>();
         services.AddSingleton<TranscriptDelivery>();
         services.AddSingleton(serviceProvider => new ActivityPanelPublisher(
-            serviceProvider.GetRequiredService<SubagentActivityService>(),
-            serviceProvider.GetRequiredService<ActivityPanelSnapshotBuilder>(),
-            serviceProvider.GetRequiredService<IActivityPanelScopeSource>(),
+            serviceProvider.GetRequiredService<ActivityPanelViewModel>(),
             serviceProvider.GetRequiredService<WebViewHostChannel>(),
             serviceProvider.GetRequiredService<IUiDispatcher>(),
             serviceProvider.GetRequiredService<ILogger<ActivityPanelPublisher>>()));
-        services.AddSingleton(serviceProvider => new TranscriptPublisher(
-            serviceProvider.GetRequiredService<TranscriptProjection>(),
-            serviceProvider.GetRequiredService<TranscriptDelivery>(),
-            serviceProvider.GetRequiredService<IUiDispatcher>(),
-            serviceProvider.GetRequiredService<IUiTimerFactory>()));
-        services.AddSingleton<ITranscriptChangeSink>(serviceProvider =>
-            serviceProvider.GetRequiredService<TranscriptPublisher>());
         services.AddSingleton(serviceProvider => new TerminalHostController(
-            serviceProvider.GetRequiredService<TerminalSessionController>(),
-            serviceProvider.GetRequiredService<WebViewHostChannel>(),
-            serviceProvider.GetRequiredService<IUiDispatcher>()));
+            serviceProvider.GetRequiredService<TerminalPaneViewModel>(),
+            serviceProvider.GetRequiredService<WebViewHostChannel>()));
         services.AddSingleton<IFileDialogService, WpfFileDialogService>();
         services.AddSingleton<AttachmentBridge>();
         services.AddSingleton<AppearanceSettingsBridge>();
@@ -145,28 +132,10 @@ internal static class DesktopServiceRegistration
         services.AddSingleton<AutomationBridge>();
         services.AddSingleton<UsageStatisticsBridge>();
         services.AddSingleton<SystemTrayService>();
-        services.AddSingleton(serviceProvider => new MainWindowViewModel(
-            serviceProvider.GetRequiredService<IConversationRepository>(),
-            serviceProvider.GetRequiredService<ConversationRunCoordinator>(),
-            serviceProvider.GetRequiredService<IConversationInputCoordinator>(),
-            serviceProvider.GetRequiredService<ConversationSessionCoordinator>(),
-            serviceProvider.GetRequiredService<AgentActivityCoordinator>(),
-            serviceProvider.GetRequiredService<TranscriptPublisher>(),
-            serviceProvider.GetRequiredService<AgentSettingsService>(),
-            serviceProvider.GetRequiredService<IExtensionStateChangeNotifier>(),
-            serviceProvider.GetRequiredService<ConversationWorkspaceService>(),
-            serviceProvider.GetRequiredService<ConversationDeletionService>(),
-            serviceProvider.GetRequiredService<ConversationTitleService>(),
-            serviceProvider.GetRequiredService<ILogger<MainWindowViewModel>>(),
-            serviceProvider.GetRequiredService<IUiDispatcher>()));
-        services.AddSingleton<IWorkspaceSelectionController>(serviceProvider =>
-            serviceProvider.GetRequiredService<MainWindowViewModel>());
         services.AddSingleton<WorkspaceSelectionBridge>();
         services.AddSingleton<GitWorkspaceBridge>();
         services.AddSingleton<GitDiffBridge>();
         services.AddSingleton<ImageGenerationBridge>();
-        services.AddSingleton<IActivityPanelScopeSource>(serviceProvider =>
-            serviceProvider.GetRequiredService<MainWindowViewModel>());
         services.AddSingleton(serviceProvider => new ActivityPanelBridge(
             serviceProvider.GetRequiredService<ActivityPanelPublisher>(),
             serviceProvider.GetRequiredService<SubagentActivityService>(),
@@ -183,7 +152,7 @@ internal static class DesktopServiceRegistration
             serviceProvider.GetRequiredService<NetworkProxySettingsBridge>(),
             serviceProvider.GetRequiredService<WorkspaceSelectionBridge>(),
             serviceProvider.GetRequiredService<TerminalHostController>(),
-            serviceProvider.GetRequiredService<MainWindowViewModel>(),
+            serviceProvider.GetRequiredService<ShellViewModel>(),
             serviceProvider.GetRequiredService<ToolApprovalPresenter>(),
             serviceProvider.GetRequiredService<UserQuestionPresenter>(),
             serviceProvider.GetRequiredService<WebViewHostChannel>(),
@@ -198,7 +167,7 @@ internal static class DesktopServiceRegistration
             serviceProvider.GetRequiredService<ImageGenerationBridge>(),
             serviceProvider.GetRequiredService<ILogger<WebViewMessageRouter>>()));
         services.AddSingleton(serviceProvider => new MainWindow(
-            serviceProvider.GetRequiredService<MainWindowViewModel>(),
+            serviceProvider.GetRequiredService<ShellViewModel>(),
             serviceProvider.GetRequiredService<WebViewHostChannel>(),
             serviceProvider.GetRequiredService<WebViewMessageRouter>(),
             serviceProvider.GetRequiredService<TerminalHostController>(),

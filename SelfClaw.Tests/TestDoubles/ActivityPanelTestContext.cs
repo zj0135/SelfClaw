@@ -25,16 +25,22 @@ internal sealed class ActivityPanelTestContext : IDisposable
         });
         Channel.MarkReady();
         var defaultPaths = StoragePathDefaults.CreateDefault();
-        Publisher = new ActivityPanelPublisher(activity.Service,
+        var viewModel = new ActivityPanelViewModel(
+            activity.Service,
             new ActivityPanelSnapshotBuilder(
                 activity.Service,
                 new ActivityPanelProjection(defaultPaths, new WebViewVirtualHostAssetResolver())),
-            Source, Channel, Dispatcher, NullLogger<ActivityPanelPublisher>.Instance);
+            Source,
+            Dispatcher,
+            NullLogger<ActivityPanelViewModel>.Instance);
+        ViewModel = viewModel;
+        Publisher = new ActivityPanelPublisher(viewModel, Channel, Dispatcher, NullLogger<ActivityPanelPublisher>.Instance);
     }
 
     internal IUiDispatcher Dispatcher { get; }
     internal WebViewHostChannel Channel { get; } = new();
     internal ActivityPanelTestScope Source { get; }
+    internal ActivityPanelViewModel ViewModel { get; }
     internal ActivityPanelPublisher Publisher { get; }
     internal List<JsonElement> Messages { get; } = [];
     internal JsonElement LatestState => Messages.Last(message => message.GetProperty("type").GetString() == "activity-panel/state");
@@ -42,5 +48,9 @@ internal sealed class ActivityPanelTestContext : IDisposable
     internal void AcknowledgeLatest()
         => Publisher.Acknowledge(LatestState.GetProperty("subscriptionId").GetGuid(), LatestState.GetProperty("revision").GetInt64());
 
-    public void Dispose() => Publisher.Dispose();
+    public void Dispose()
+    {
+        Publisher.Dispose();
+        ViewModel.Dispose();
+    }
 }

@@ -33,7 +33,13 @@ using SelfClaw.Platform.Windows.Security;
 using SelfClaw.Platform.Windows.Terminal;
 using SelfClaw.Platform.Windows.Windowing;
 using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Approvals;
+using SelfClaw.Presentation.ConversationInputs;
+using SelfClaw.Presentation.Questions;
+using SelfClaw.Presentation.Shell;
+using SelfClaw.Presentation.Terminal;
 using SelfClaw.Presentation.Transcript;
+using SelfClaw.Presentation.Workspace;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Composition;
@@ -92,6 +98,19 @@ public sealed class DesktopServiceRegistrationTests
                 provider.GetRequiredService<NotificationActivationCoordinator>().Should().NotBeNull();
                 provider.GetRequiredService<TerminalSessionController>().Should().NotBeNull();
                 provider.GetRequiredService<ExtensionWorkbenchService>().Should().NotBeNull();
+
+                var shell = provider.GetRequiredService<ShellViewModel>();
+                shell.Workspaces.Should().BeSameAs(provider.GetRequiredService<WorkspaceSelectorViewModel>());
+                shell.Navigation.Should().BeSameAs(provider.GetRequiredService<ConversationNavigationViewModel>());
+                shell.ChatSession.Should().BeSameAs(provider.GetRequiredService<ChatSessionViewModel>());
+                shell.Composer.Should().BeSameAs(provider.GetRequiredService<ComposerViewModel>());
+                provider.GetRequiredService<IWorkspaceSelectionController>().Should().BeSameAs(shell.Workspaces);
+                provider.GetRequiredService<IActivityPanelScopeSource>().Should().BeSameAs(shell.Navigation);
+                provider.GetRequiredService<ToolApprovalViewModel>().Should().NotBeNull();
+                provider.GetRequiredService<UserQuestionViewModel>().Should().NotBeNull();
+                provider.GetRequiredService<ConversationQueueViewModel>().Should().NotBeNull();
+                provider.GetRequiredService<ActivityPanelViewModel>().Should().NotBeNull();
+                provider.GetRequiredService<TerminalPaneViewModel>().Should().NotBeNull();
                 await Task.CompletedTask;
             }
             finally

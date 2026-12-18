@@ -1,8 +1,6 @@
-using SelfClaw.Presentation.Activities;
+namespace SelfClaw.Presentation.Activities;
 
-namespace SelfClaw.Desktop.Services.Activities.Models;
-
-internal sealed record ActivityPanelSubscription(
+public sealed record ActivityPanelSubscription(
     Guid SubscriptionId,
     Guid? ParentConversationId,
     long Generation,
@@ -12,6 +10,6 @@ internal sealed record ActivityPanelSubscription(
     int? BlockOffset = null,
     string? ContentVersion = null)
 {
-    internal ActivityPanelQuery ToQuery()
+    public ActivityPanelQuery ToQuery()
         => new(ParentConversationId, Cursor, DetailSelectionId, TaskId, BlockOffset, ContentVersion);
 }
