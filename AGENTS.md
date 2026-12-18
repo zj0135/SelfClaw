@@ -23,6 +23,7 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 3. **桌面并发**：run handle 独占回合生命周期；SessionCoordinator 独占选择与快照替换；`ConversationRuntimeState` 只串行化内容变更，不持运行标志。
 4. **关闭顺序**：停受理 → 取消并等待活动 → 释放 UI → dispose 服务 → 停 WPF；`OnExit` 只做同步兜底。
 5. **定义目录**：Agent 定义在 `{AppData}\agents\`，子代理定义在 `{AppData}\subagents\`；会话绑定的定义缺失时保持不可用并拒绝执行。
+6. **宿主分层边界**：`Core`、`Infrastructure`、`Application`、`Presentation` 保持纯 `net10.0`（零 WPF/WebView2/Windows API）；`Application` 绝不引用 `Infrastructure`/`Presentation`/`Platform.Windows`；`Platform.Windows` 不启用 `UseWPF`；`Desktop` 仅保留组合根、WPF/托盘平台胶水与 `WebView/Bridges` / `WebView/Delivery` 薄协议层。边界由 `SelfClaw.Tests/Architecture/AssemblyDependencyGuardTests.cs` 门禁强制校验。
 6. **工具审批**：Direct 工具审批（默认 `RequireApproval`）只有 Vue 审批栏或 Windows toast 能裁决；没有超时自动拒绝；订阅者失败、调用方取消或关闭即拒绝。`ask_user`（模型主动提问）**不是审批**：`FullAccess` 下同样阻塞等待，且自动化/子代理/continuation 回合不绑定它（无界面会死锁）；`requestId` 是 WebView 传输关联键，提问批次 id 走 `questionRequestId`，两者不得混用。
 7. **WPF**：`WindowStyle` 必须保持 `SingleBorderWindow`。
 8. **会话删除**：先墓碑 → 停回合 → 取消并限时等待子任务 → 才做 SQLite 级联；超时中止删除；列表与导航只接受 `ConversationKind.Interactive`。
@@ -40,7 +41,7 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 3. 非为继承设计的类一律 `sealed`；DI 注册的内部类型用 `internal sealed`；依赖以 private `_camelCase` 字段构造注入，字段列在构造函数之前；类内顺序：字段 → 构造 → 主公开方法 → 私有辅助。`internal` 构造函数的服务在 `ServiceCollectionExtensions` 必须用工厂 lambda 注册：`AddSingleton<T>()` 的约定解析看不到 `internal` 构造函数。
 4. 公开方法超 40–50 行即拆分；无状态辅助用 `private static`。
 5. 异步方法一律 `Async` 后缀；公开名不用缩写（`Conversation` 而非 `Conv`）。
-6. Infrastructure 全量 `ConfigureAwait(false)`，Desktop ViewModel 不加；回合/调用方自己的 token 触发的 `OperationCanceledException` 必须重抛、绝不转成失败结果，取消分支一律写 `when (cancellationToken.IsCancellationRequested)`——token 仍有效时冒出来的取消异常（SDK/HTTP 超时、对端断开）是失败，按失败处理，不得伪装成用户取消；流式用 `IAsyncEnumerable<T>` + `Channel<T>`。
+6. Infrastructure / Application 全量 `ConfigureAwait(false)`，Presentation ViewModel 不加；回合/调用方自己的 token 触发的 `OperationCanceledException` 必须重抛、绝不转成失败结果，取消分支一律写 `when (cancellationToken.IsCancellationRequested)`——token 仍有效时冒出来的取消异常（SDK/HTTP 超时、对端断开）是失败，按失败处理，不得伪装成用户取消；流式用 `IAsyncEnumerable<T>` + `Channel<T>`。
 7. 启用 NRT；公开方法用 `ArgumentNullException.ThrowIfNull`；除编译器不可追踪的可证明空检查外禁用 `!`。
 8. 优先朴素控制流（`if` / `return` / `switch`）；不为单一调用方造泛型包装或基类；只被调用一次的 3 行辅助函数应内联。
 9. 注释只写 why；不加显而易见的注释；私有成员与平凡属性不加 XML 文档注释。

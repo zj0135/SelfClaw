@@ -7,7 +7,7 @@ using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.Services.ConversationInputs;
+using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Extensions.Skills;

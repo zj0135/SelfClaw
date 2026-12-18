@@ -143,6 +143,71 @@ public sealed class AttachmentAppService
         return _attachments.DeleteAsync(conversationId, attachmentId, cancellationToken);
     }
 
+    /// <summary>
+    /// Validates queued attachment references and resolves each to its stored file under
+    /// <see cref="AttachmentsRoot"/> so shells never parse or construct storage paths.
+    /// </summary>
+    public (IReadOnlyList<MessageAttachmentRecord>? Records, string? RejectionReason) ResolveQueuedAttachments(
+        Guid? conversationId,
+        IReadOnlyList<QueuedAttachmentReference>? references)
+    {
+        if (references is null || references.Count == 0)
+        {
+            return (null, null);
+        }
+
+        if (conversationId is not { } target || target == Guid.Empty)
+        {
+            return (null, ConversationInputReason.AttachmentInvalid);
+        }
+
+        var records = new List<MessageAttachmentRecord>(references.Count);
+        foreach (var reference in references)
+        {
+            if (ResolveQueuedAttachment(target, reference) is not { } record)
+            {
+                return (null, ConversationInputReason.AttachmentInvalid);
+            }
+
+            records.Add(record);
+        }
+
+        return (records, null);
+    }
+
+    private MessageAttachmentRecord? ResolveQueuedAttachment(
+        Guid conversationId,
+        QueuedAttachmentReference reference)
+    {
+        if (reference.AttachmentId == Guid.Empty
+            || string.IsNullOrWhiteSpace(reference.FileName)
+            || reference.FileName.Length > MaximumFileNameLength
+            || string.IsNullOrWhiteSpace(reference.MediaType)
+            || reference.ByteLength is <= 0 or > AttachmentPathRules.MaximumByteLength)
+        {
+            return null;
+        }
+
+        var normalizedMediaType = reference.MediaType.Trim().ToLowerInvariant();
+        if (!AttachmentPathRules.AllowedMediaTypes.Contains(normalizedMediaType))
+        {
+            return null;
+        }
+
+        var relativePath = AttachmentPathRules.CreateRelativePath(conversationId, reference.AttachmentId, normalizedMediaType);
+        return AttachmentPathRules.TryResolveExistingFile(_attachmentsRoot, relativePath, out var fullPath)
+            ? new MessageAttachmentRecord(
+                reference.AttachmentId,
+                Guid.Empty,
+                MessageAttachmentKind.Image,
+                reference.FileName,
+                normalizedMediaType,
+                fullPath,
+                reference.ByteLength,
+                DateTimeOffset.UtcNow)
+            : null;
+    }
+
     private static void EnsureValidId(Guid value, string parameterName)
     {
         if (value == Guid.Empty)

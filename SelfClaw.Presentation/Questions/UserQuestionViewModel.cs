@@ -63,6 +63,12 @@ public sealed partial class UserQuestionViewModel : ObservableObject, IDisposabl
         return _handler.TryAnswer(requestId, answer);
     }
 
+    public bool Resolve(
+        Guid requestId,
+        bool skipped,
+        IReadOnlyList<UserQuestionPromptSubmission>? answers)
+        => _handler.SubmitAnswers(requestId, skipped, answers);
+
     public bool SkipCurrent()
         => _currentQuestion is { } question
            && Resolve(question.RequestId, new UserQuestionAnswer(question.RequestId, [], Skipped: true));

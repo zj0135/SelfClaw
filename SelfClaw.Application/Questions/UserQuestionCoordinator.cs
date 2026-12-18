@@ -71,6 +71,36 @@ public sealed class UserQuestionCoordinator : IUserQuestionHandler
         return AwaitAnswerAsync(pendingQuestion);
     }
 
+    public bool SubmitAnswers(
+        Guid requestId,
+        bool skipped,
+        IReadOnlyList<UserQuestionPromptSubmission>? answers)
+    {
+        if (skipped)
+        {
+            if (answers is { Count: > 0 })
+            {
+                throw new ArgumentException("A skipped question cannot carry answers.");
+            }
+
+            return TryAnswer(requestId, SkippedAnswer(requestId));
+        }
+
+        var request = GetPendingRequest(requestId);
+        if (request is null)
+        {
+            return false;
+        }
+
+        if (answers is null || answers.Count == 0)
+        {
+            throw new ArgumentException("answers must carry at least one answer; skip the question instead.");
+        }
+
+        var promptAnswers = BuildPromptAnswers(request, answers);
+        return TryAnswer(requestId, new UserQuestionAnswer(requestId, promptAnswers, Skipped: false));
+    }
+
     public bool TryAnswer(Guid requestId, UserQuestionAnswer answer)
     {
         ArgumentNullException.ThrowIfNull(answer);
@@ -95,6 +125,65 @@ public sealed class UserQuestionCoordinator : IUserQuestionHandler
 
     private static UserQuestionAnswer SkippedAnswer(Guid requestId)
         => new(requestId, [], Skipped: true);
+
+    private static IReadOnlyList<UserQuestionPromptAnswer> BuildPromptAnswers(
+        UserQuestionRequest request,
+        IReadOnlyList<UserQuestionPromptSubmission> submissions)
+    {
+        var resolved = new Dictionary<Guid, UserQuestionPromptAnswer>();
+        foreach (var submission in submissions)
+        {
+            var answer = BuildPromptAnswer(request, submission);
+            if (!resolved.TryAdd(answer.PromptId, answer))
+            {
+                throw new ArgumentException($"Prompt '{answer.PromptId}' was answered more than once.");
+            }
+        }
+
+        // A prompt the UI left out is recorded as skipped, so the model still sees every question it asked.
+        return request.Prompts
+            .Select(prompt => resolved.TryGetValue(prompt.PromptId, out var answer)
+                ? answer
+                : new UserQuestionPromptAnswer(prompt.PromptId, [], null, Skipped: true))
+            .ToArray();
+    }
+
+    private static UserQuestionPromptAnswer BuildPromptAnswer(
+        UserQuestionRequest request,
+        UserQuestionPromptSubmission submission)
+    {
+        var prompt = request.Prompts.FirstOrDefault(candidate => candidate.PromptId == submission.PromptId)
+            ?? throw new ArgumentException($"Prompt '{submission.PromptId}' does not belong to this question.");
+
+        var selected = new List<string>();
+        foreach (var candidate in submission.SelectedLabels ?? [])
+        {
+            if (string.IsNullOrWhiteSpace(candidate) ||
+                !prompt.Options.Any(option => string.Equals(option.Label, candidate, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException($"'{candidate}' is not an option of this question.");
+            }
+
+            if (!selected.Contains(candidate, StringComparer.Ordinal))
+            {
+                selected.Add(candidate);
+            }
+        }
+
+        var other = submission.OtherText?.Trim();
+        if (other is { Length: > AskUserRules.MaximumOtherTextLength })
+        {
+            throw new ArgumentException($"other must be at most {AskUserRules.MaximumOtherTextLength} characters.");
+        }
+
+        var normalizedOther = string.IsNullOrEmpty(other) ? null : other;
+        if (selected.Count == 0 && normalizedOther is null)
+        {
+            throw new ArgumentException($"Prompt '{submission.PromptId}' needs a selected option or a free-text answer.");
+        }
+
+        return new UserQuestionPromptAnswer(submission.PromptId, selected, normalizedOther, Skipped: false);
+    }
 
     private void RaiseQuestionClosed(Guid requestId)
     {

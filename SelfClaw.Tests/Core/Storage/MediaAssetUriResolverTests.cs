@@ -1,7 +1,7 @@
 using FluentAssertions;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Desktop.WebView;
 
 namespace SelfClaw.Tests.Core.Storage;
 

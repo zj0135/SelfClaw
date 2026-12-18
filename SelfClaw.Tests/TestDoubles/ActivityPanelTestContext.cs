@@ -2,9 +2,9 @@ using System.Text.Json;
 using System.Windows.Threading;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Desktop.Services.Activities;
+using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Desktop.Services.Threading;
-using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Desktop.WebView;
 using SelfClaw.Core.Options;
 using SelfClaw.Presentation.Activities;
 
@@ -12,7 +12,11 @@ namespace SelfClaw.Tests.TestDoubles;
 
 internal sealed class ActivityPanelTestContext : IDisposable
 {
-    internal ActivityPanelTestContext(SubagentActivityTestContext activity, Guid? parent, Xunit.Abstractions.ITestOutputHelper? trace = null)
+    internal ActivityPanelTestContext(
+        SubagentActivityTestContext activity,
+        Guid? parent,
+        Xunit.Abstractions.ITestOutputHelper? trace = null,
+        ISubagentTaskCoordinator? tasks = null)
     {
         Source = new ActivityPanelTestScope(parent);
         Dispatcher = new WpfUiDispatcher(System.Windows.Threading.Dispatcher.CurrentDispatcher);
@@ -32,7 +36,8 @@ internal sealed class ActivityPanelTestContext : IDisposable
                 new ActivityPanelProjection(defaultPaths, new WebViewVirtualHostAssetResolver())),
             Source,
             Dispatcher,
-            NullLogger<ActivityPanelViewModel>.Instance);
+            NullLogger<ActivityPanelViewModel>.Instance,
+            tasks);
         ViewModel = viewModel;
         Publisher = new ActivityPanelPublisher(viewModel, Channel, Dispatcher, NullLogger<ActivityPanelPublisher>.Instance);
     }

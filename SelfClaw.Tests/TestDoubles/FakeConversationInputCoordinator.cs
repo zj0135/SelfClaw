@@ -1,6 +1,6 @@
 using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.ConversationInputs;
+using SelfClaw.Desktop.WebView.Delivery;
 
 namespace SelfClaw.Tests.TestDoubles;
 

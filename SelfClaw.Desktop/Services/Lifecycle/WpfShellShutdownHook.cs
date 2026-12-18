@@ -1,7 +1,7 @@
 using SelfClaw.Application.Lifecycle;
 using SelfClaw.Desktop.Services.SystemTray;
-using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.Services.Windowing;
+using SelfClaw.Desktop.WebView;
 
 namespace SelfClaw.Desktop.Services.Lifecycle;
 

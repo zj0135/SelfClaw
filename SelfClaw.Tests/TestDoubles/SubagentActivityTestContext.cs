@@ -1,5 +1,4 @@
 using SelfClaw.Application.Approvals;
-using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Core.Runtime;
 using Microsoft.Extensions.Logging.Abstractions;

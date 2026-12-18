@@ -118,8 +118,14 @@ public sealed class AgentSettingsService : IAgentRuntimeDefinitionSource
         lock (_mutationGate)
         {
             if (_subagents.Get(edit.Id) is not null) throw new InvalidOperationException($"Subagent with id '{edit.Id}' already exists.");
-            saved = _subagents.Save(new(edit.Id, edit.Name, edit.Description, edit.ModelProfileId, edit.ToolPolicy,
-                [], [], [], edit.MaxRunSeconds, edit.Instructions, string.Empty, true, []));
+            var toolPolicy = string.IsNullOrWhiteSpace(edit.ToolPolicy)
+                ? SubagentDefinitionCatalog.DefaultToolPolicy
+                : edit.ToolPolicy;
+            var maxRunSeconds = edit.MaxRunSeconds <= 0
+                ? SubagentDefinitionCatalog.DefaultMaxRunSeconds
+                : edit.MaxRunSeconds;
+            saved = _subagents.Save(new(edit.Id, edit.Name, edit.Description, edit.ModelProfileId, toolPolicy,
+                [], [], [], maxRunSeconds, edit.Instructions, string.Empty, true, []));
         }
         NotifyChanged();
         return CreateSubagentView(saved);

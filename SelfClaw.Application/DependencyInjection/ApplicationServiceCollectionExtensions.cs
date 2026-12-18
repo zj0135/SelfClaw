@@ -83,6 +83,8 @@ public static class ApplicationServiceCollectionExtensions
             serviceProvider.GetRequiredService<NetworkProxySettingsService>());
 
         services.AddSingleton<ConversationWorkspaceService>();
+        services.AddSingleton<WorkspaceWorkbenchService>();
+        services.AddSingleton<GitWorkspaceWorkbenchService>();
         services.AddSingleton<WorkspaceToolsSettingsService>();
         services.AddSingleton<IWorkspaceShellPreferenceSource>(serviceProvider =>
             serviceProvider.GetRequiredService<WorkspaceToolsSettingsService>());

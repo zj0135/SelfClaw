@@ -279,10 +279,16 @@ LlmProvider 已提交为 `c3197d2`（`fix(llm-provider): harden standalone authe
 
 单次运行保持唯一所有权；动态工具源/租约按实际需求补充，不引入持久化引擎或跨回合队列服务。持续验证第三方自有 IChatClient 可接入，不引用 LlmProvider。
 
-### 阶段 C0：宿主侧分层解耦（前置，见 [宿主架构解耦与分层重构设计](host-modularization-design.md)）
+### 阶段 C0：宿主侧分层解耦（已完成，见 [宿主架构解耦与分层重构设计](host-modularization-design.md)）
 
-- 在主动裁撤桌面宠物与旧 CLI 子进程实现（SQLite schema 升版至 v34，仅保留外部运行时接口骨架待后续 ACP）且保持 Direct / Provider 其余业务行为不变的前提下，先完成宿主侧五层拆分：`SelfClaw.Platform.Windows`（剥离 `Infrastructure` 与 `Desktop` 中的 Windows 专属能力，`Infrastructure` 降回纯 `net10.0`）→ `SelfClaw.Application`（收拢应用编排、队列、子代理、自动化、生图工作台等）→ `SelfClaw.Presentation`（拆分并独立强类型 ViewModel 与不可变呈现契约）→ 极薄 `SelfClaw.Desktop`（WPF + WebView2 壳与薄 Bridge）。
-- 阶段 C0 完成后再推进下述内核接入阶段（阶段 D 与阶段 C，顺序按宿主分层设计文档执行，均需独立验证与审批）。
+- 已完成主动裁撤桌面宠物与旧 CLI 子进程实现（SQLite schema 升版至 v34，仅保留 `IAgentChatRuntime` / `IAgentRuntimeAdapter` / `DispatchingAgentChatRuntime` 等外部运行时接口骨架待后续 ACP），并在保持 Direct / Provider 其余业务行为不变的前提下完成宿主五层拆分：
+  - `SelfClaw.Core`（纯 `net10.0`，零包依赖与零项目引用）
+  - `SelfClaw.Platform.Windows`（`net10.0-windows10.0.19041.0`，无 `UseWPF`，承接 DPAPI / 注册表代理 / JobObject / Shell 探测 / ConPTY / WinUI Toast / 单实例 / HWND 窗口控制）
+  - `SelfClaw.Infrastructure`（降回纯 `net10.0`，承接 SQLite v34 / TickerQ 调度适配 / Extensions / Git / 生图存储 / Direct 宿主适配）
+  - `SelfClaw.Application`（纯 `net10.0`，仅引用 `Core`，收拢回合引擎、输入队列、子代理、自动化、工作台编排与显式生命周期协调）
+  - `SelfClaw.Presentation`（纯 `net10.0`，仅引用 `Core` + `Application`，承接 10 个聚焦 ViewModel、不可变呈现契约与投影）
+  - `SelfClaw.Desktop`（极薄 WPF + WebView2 外壳：组合根、`App`/`MainWindow`/托盘/WPF 平台胶水及 `WebView/Bridges` + `WebView/Delivery` 薄协议层）
+- `SelfClaw.Tests` 已按上述目标层重整，并配备 `AssemblyDependencyGuardTests` 自动反射门禁。后续在此分层基线上推进下述内核接入阶段（阶段 D 与阶段 C，均需独立验证与审批）。
 
 ### 阶段 C：接入 SelfClaw 适配层
 

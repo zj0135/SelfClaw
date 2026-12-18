@@ -1,5 +1,5 @@
 using SelfClaw.Core.Interfaces;
-using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Desktop.WebView;
 using SelfClaw.Presentation.Shell;
 
 namespace SelfClaw.Desktop.Services.Windowing;
