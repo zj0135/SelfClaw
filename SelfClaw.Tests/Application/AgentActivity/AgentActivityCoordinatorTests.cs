@@ -1,7 +1,5 @@
 using SelfClaw.Application.Questions;
 using SelfClaw.Application.Approvals;
-using SelfClaw.Desktop.WebView.Delivery;
-using SelfClaw.Desktop.WebView.Bridges;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Runtime;

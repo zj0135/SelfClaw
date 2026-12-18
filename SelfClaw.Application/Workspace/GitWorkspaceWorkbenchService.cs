@@ -48,40 +48,64 @@ public sealed class GitWorkspaceWorkbenchService
     }
 
     public Task<GitWorkspaceState> GetStateAsync(WorkspaceRoot root, CancellationToken cancellationToken = default)
-        => _workspaceQuery.GetStateAsync(root, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return _workspaceQuery.GetStateAsync(root, cancellationToken);
+    }
 
     public Task<GitWorkspaceState> CreateBranchAsync(
         WorkspaceRoot root,
         string branchName,
         string? startPoint,
         CancellationToken cancellationToken = default)
-        => _workspaceManager.CreateBranchAsync(root, branchName, startPoint, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(branchName);
+        return _workspaceManager.CreateBranchAsync(root, branchName, startPoint, cancellationToken);
+    }
 
     public Task<GitWorkspaceState> SwitchBranchAsync(
         WorkspaceRoot root,
         string branchName,
         CancellationToken cancellationToken = default)
-        => _workspaceManager.SwitchBranchAsync(root, branchName, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(branchName);
+        return _workspaceManager.SwitchBranchAsync(root, branchName, cancellationToken);
+    }
 
     public Task<GitWorkspaceState> DeleteBranchAsync(
         WorkspaceRoot root,
         string branchName,
         CancellationToken cancellationToken = default)
-        => _workspaceManager.DeleteBranchAsync(root, branchName, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        ArgumentNullException.ThrowIfNull(branchName);
+        return _workspaceManager.DeleteBranchAsync(root, branchName, cancellationToken);
+    }
 
     public Task<GitMergeResult> MergeAsync(WorkspaceRoot root, CancellationToken cancellationToken = default)
-        => _mergeManager.MergeAsync(root, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return _mergeManager.MergeAsync(root, cancellationToken);
+    }
 
     public Task<GitWorkspaceState> AbortMergeAsync(WorkspaceRoot root, CancellationToken cancellationToken = default)
-        => _mergeManager.AbortAsync(root, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return _mergeManager.AbortAsync(root, cancellationToken);
+    }
 
     public Task RemoveManagedWorktreeAsync(
         WorkspaceRoot root,
         bool force,
         CancellationToken cancellationToken = default)
-        => force
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        return force
             ? _workspaceManager.ForceRemoveManagedWorktreeAsync(root, cancellationToken)
             : _workspaceManager.RemoveManagedWorktreeAsync(root, cancellationToken);
+    }
 
     public async Task<GitWorkspaceState> ReleaseWorktreeAsync(
         WorkspaceRoot root,

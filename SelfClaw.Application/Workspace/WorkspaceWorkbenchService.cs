@@ -30,12 +30,12 @@ public sealed class WorkspaceWorkbenchService
         WorkspaceRoot? root,
         CancellationToken cancellationToken = default)
     {
-        if (root is null || _gitWorkspaceQuery is null)
+        if (root is null || _gitWorkspaceQuery is not { } gitWorkspaceQuery)
         {
             return Task.FromResult<GitWorkspaceState?>(null);
         }
 
-        return ResolveGitStateCoreAsync(root, cancellationToken);
+        return ResolveGitStateCoreAsync(root, gitWorkspaceQuery, cancellationToken);
     }
 
     public async Task<WorkspaceTreeListing> ListTreeAsync(
@@ -113,6 +113,7 @@ public sealed class WorkspaceWorkbenchService
 
     private async Task<GitWorkspaceState?> ResolveGitStateCoreAsync(
         WorkspaceRoot root,
+        IGitWorkspaceQuery gitWorkspaceQuery,
         CancellationToken cancellationToken)
     {
         Task<GitWorkspaceState> probe;
@@ -131,7 +132,7 @@ public sealed class WorkspaceWorkbenchService
             }
             else
             {
-                probe = StartGitStateProbe(root);
+                probe = StartGitStateProbe(root, gitWorkspaceQuery);
             }
         }
 
@@ -140,20 +141,23 @@ public sealed class WorkspaceWorkbenchService
             : await probe.ConfigureAwait(false);
     }
 
-    private Task<GitWorkspaceState> StartGitStateProbe(WorkspaceRoot root)
+    private Task<GitWorkspaceState> StartGitStateProbe(WorkspaceRoot root, IGitWorkspaceQuery gitWorkspaceQuery)
     {
         var completion = new TaskCompletionSource<GitWorkspaceState>(TaskCreationOptions.RunContinuationsAsynchronously);
         // Register before starting: a synchronous completion would otherwise overwrite itself with in-flight state.
         _gitStateProbes[root.Id] = new GitStateProbe(completion.Task, null, Environment.TickCount64);
-        _ = RunGitStateProbeAsync(root, completion);
+        _ = RunGitStateProbeAsync(root, gitWorkspaceQuery, completion);
         return completion.Task;
     }
 
-    private async Task RunGitStateProbeAsync(WorkspaceRoot root, TaskCompletionSource<GitWorkspaceState> completion)
+    private async Task RunGitStateProbeAsync(
+        WorkspaceRoot root,
+        IGitWorkspaceQuery gitWorkspaceQuery,
+        TaskCompletionSource<GitWorkspaceState> completion)
     {
         try
         {
-            var state = await _gitWorkspaceQuery!.GetStateAsync(root, CancellationToken.None).ConfigureAwait(false);
+            var state = await gitWorkspaceQuery.GetStateAsync(root, CancellationToken.None).ConfigureAwait(false);
             lock (_gitStateGate)
             {
                 _gitStateProbes[root.Id] = new GitStateProbe(null, state, Environment.TickCount64);
@@ -200,6 +204,4 @@ public sealed class WorkspaceWorkbenchService
         return roots.FirstOrDefault(candidate => candidate.Id == workspaceRootId)
             ?? throw new InvalidOperationException("该工作目录已不在工作区列表中。");
     }
-
-    private sealed record GitStateProbe(Task<GitWorkspaceState>? InFlight, GitWorkspaceState? State, long ProbedAt);
 }

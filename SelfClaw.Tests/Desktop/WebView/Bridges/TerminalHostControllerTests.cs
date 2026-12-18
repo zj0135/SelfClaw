@@ -64,6 +64,7 @@ public sealed class TerminalHostControllerTests
 
         controller.Dispose();
         await paneViewModel.DisposeAsync();
+        await sessionController.DisposeAsync();
         timerFactory.Timers.Single().IsDisposed.Should().BeTrue();
         session.Disposed.Should().BeTrue();
         messages.Should().Contain(message => message.Contains("terminal-state", StringComparison.Ordinal));
@@ -99,6 +100,7 @@ public sealed class TerminalHostControllerTests
         factory.Sessions[1].Started.Should().BeTrue();
         factory.Sessions[1].Disposed.Should().BeFalse();
         controller.Dispose();
+        await sessionController.DisposeAsync();
     }
 
     private sealed class FakeTerminalSessionFactory : ITerminalSessionFactory

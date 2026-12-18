@@ -62,7 +62,7 @@ internal sealed class NetworkProxySettingsBridge : IDisposable
                 : await _settingsService.GetAsync(cancellationToken);
             return (BuildResponse(requestId, settings), null);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

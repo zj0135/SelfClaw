@@ -26,6 +26,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\SelfClaw.AgentContracts\SelfClaw.AgentContracts.csproj" />
+    <ProjectReference Include="..\SelfClaw.AgentCore\SelfClaw.AgentCore.csproj" />
     <ProjectReference Include="..\SelfClaw.Application\SelfClaw.Application.csproj" />
     <ProjectReference Include="..\SelfClaw.Core\SelfClaw.Core.csproj" />
     <ProjectReference Include="..\SelfClaw.Desktop\SelfClaw.Desktop.csproj" />

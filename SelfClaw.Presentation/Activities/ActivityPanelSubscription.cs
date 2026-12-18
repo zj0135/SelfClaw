@@ -8,8 +8,4 @@ public sealed record ActivityPanelSubscription(
     Guid? DetailSelectionId = null,
     Guid? TaskId = null,
     int? BlockOffset = null,
-    string? ContentVersion = null)
-{
-    public ActivityPanelQuery ToQuery()
-        => new(ParentConversationId, Cursor, DetailSelectionId, TaskId, BlockOffset, ContentVersion);
-}
+    string? ContentVersion = null);

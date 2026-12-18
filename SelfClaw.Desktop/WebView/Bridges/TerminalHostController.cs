@@ -89,9 +89,7 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
 
     public void Focus() => _viewModel.RequestFocus();
 
-    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    public ValueTask DisposeAsync()
+    public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
@@ -101,7 +99,11 @@ public sealed class TerminalHostController : IDisposable, IAsyncDisposable
             _viewModel.FocusRequested -= OnFocusRequested;
             _viewModel.ClearRequested -= OnClearRequested;
         }
+    }
 
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
         return ValueTask.CompletedTask;
     }
 

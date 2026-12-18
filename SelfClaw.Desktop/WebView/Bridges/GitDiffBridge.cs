@@ -14,6 +14,8 @@ internal sealed class GitDiffBridge
         IWorkspaceSelectionController selectionController,
         IGitDiffQuery diffQuery)
     {
+        ArgumentNullException.ThrowIfNull(selectionController);
+        ArgumentNullException.ThrowIfNull(diffQuery);
         _selectionController = selectionController;
         _diffQuery = diffQuery;
     }
@@ -42,7 +44,7 @@ internal sealed class GitDiffBridge
             var (scope, diff) = await ReadFileDiffAsync(workspaceRoot, payload, cancellationToken);
             return BuildFileResponse(requestId, workspaceRoot, scope, diff);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

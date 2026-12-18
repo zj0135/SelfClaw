@@ -21,6 +21,8 @@ internal sealed class AiProviderSettingsBridge
 
     public AiProviderSettingsBridge(IAiProviderSettingsService settingsService, IAiModelCatalog models)
     {
+        ArgumentNullException.ThrowIfNull(settingsService);
+        ArgumentNullException.ThrowIfNull(models);
         _settingsService = settingsService;
         _models = models;
     }
@@ -165,7 +167,7 @@ internal sealed class AiProviderSettingsBridge
 
             return response;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

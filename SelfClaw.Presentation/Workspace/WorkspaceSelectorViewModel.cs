@@ -85,6 +85,7 @@ public sealed partial class WorkspaceSelectorViewModel : ObservableObject, IWork
 
     public async Task<WorkspaceRoot> SelectOrAddWorkspaceRootAsync(string rootPath)
     {
+        ArgumentNullException.ThrowIfNull(rootPath);
         var version = _selectionState.SelectionVersion;
         var root = await _workspaces.AddAsync(rootPath);
         // 添加一个目录只写一行 workspace_roots；重载列表不需要为此重新探测所有已登记的根

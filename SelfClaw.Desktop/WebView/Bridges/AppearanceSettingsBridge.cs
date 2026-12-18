@@ -36,7 +36,7 @@ internal sealed class AppearanceSettingsBridge
 
             return (BuildResponse(requestId, settings), AppearanceSettingsService.IsDark(settings));
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

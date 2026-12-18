@@ -232,6 +232,8 @@ public sealed partial class ComposerViewModel : ObservableObject, IDisposable
         string? dataBase64,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(fileName);
+        ArgumentNullException.ThrowIfNull(mediaType);
         if (_attachments is null)
         {
             throw new InvalidOperationException("Attachment service is not configured.");
@@ -442,7 +444,7 @@ public sealed partial class ComposerViewModel : ObservableObject, IDisposable
             ConversationAdmitted?.Invoke(conversation, submission.SelectionVersion == _selectionState.SelectionVersion);
             return new PromptSubmissionResult(true, ConversationId: conversationId);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (operation.CancellationToken.IsCancellationRequested)
         {
             throw;
         }

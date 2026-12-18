@@ -108,7 +108,7 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
             null,
             clearWorkspace: !keepWorkspace || _workspaces.SelectedWorkspaceRoot?.IsManagedWorktree == true);
 
-    public Task SelectConversationAsync(Guid conversationId)
+    public Task SelectConversationAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
         var conversation = _filteredConversations.FirstOrDefault(item => item.Id == conversationId)
             ?? _allConversations.FirstOrDefault(item => item.Id == conversationId);
@@ -117,7 +117,7 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
             throw new InvalidOperationException("The selected conversation no longer exists.");
         }
 
-        return SelectConversationCoreAsync(conversation);
+        return SelectConversationCoreAsync(conversation, cancellationToken: cancellationToken);
     }
 
     public Task DeleteConversationAsync(Guid conversationId, bool removeManagedWorktree = false)
@@ -156,8 +156,9 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
 
     public async Task RenameConversationAsync(Guid conversationId, string title)
     {
+        ArgumentNullException.ThrowIfNull(title);
         _dispatcher?.VerifyAccess();
-        var normalized = title?.Trim() ?? string.Empty;
+        var normalized = title.Trim();
         if (conversationId == Guid.Empty || normalized.Length == 0)
         {
             return;
@@ -220,7 +221,10 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
         _composer.ConversationAdmitted -= OnConversationAdmitted;
     }
 
-    private Task SelectConversationCoreAsync(ConversationRecord? conversation, bool clearWorkspace = false)
+    private Task SelectConversationCoreAsync(
+        ConversationRecord? conversation,
+        bool clearWorkspace = false,
+        CancellationToken cancellationToken = default)
     {
         _dispatcher?.VerifyAccess();
         if (conversation is null && clearWorkspace)
@@ -237,18 +241,21 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
         SetSelectedConversation(conversation);
         _agentActivityCoordinator.SetSelectedConversation(conversation?.Id);
         var version = _selectionState.AdvanceSelectionVersion();
-        _selectionLoadTask = LoadSelectedConversationAsync(conversation, version);
+        _selectionLoadTask = LoadSelectedConversationAsync(conversation, version, cancellationToken);
         StateInvalidated?.Invoke();
         return _selectionLoadTask;
     }
 
-    private async Task LoadSelectedConversationAsync(ConversationRecord? conversation, int version)
+    private async Task LoadSelectedConversationAsync(
+        ConversationRecord? conversation,
+        int version,
+        CancellationToken cancellationToken)
     {
         try
         {
-            await _conversationSessions.SelectAsync(conversation?.Id);
+            await _conversationSessions.SelectAsync(conversation?.Id, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -380,7 +387,8 @@ public sealed partial class ConversationNavigationViewModel : ObservableObject, 
     }
 
     private bool MatchesNavigationConversation(ConversationRecord conversation)
-        => conversation.Mode == ConversationMode.Programming &&
+        => conversation.Kind == ConversationKind.Interactive &&
+           conversation.Mode == ConversationMode.Programming &&
            string.Equals(conversation.AgentId, _composer.ResolveSelectedAgent().Id, StringComparison.OrdinalIgnoreCase);
 
     private void ReplaceFilteredConversations(IEnumerable<ConversationRecord> source)

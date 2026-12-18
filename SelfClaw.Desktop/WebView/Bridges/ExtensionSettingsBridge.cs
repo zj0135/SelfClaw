@@ -218,8 +218,8 @@ internal sealed class ExtensionSettingsBridge : IDisposable
         }
 
         return element.EnumerateArray().Select(item =>
-            item.ValueKind == JsonValueKind.String
-                ? item.GetString()!
+            item.ValueKind == JsonValueKind.String && item.GetString() is { } text
+                ? text
                 : throw new ArgumentException($"Property '{propertyName}' must contain only strings.")).ToArray();
     }
 

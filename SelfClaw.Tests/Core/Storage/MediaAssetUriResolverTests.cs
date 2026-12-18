@@ -1,7 +1,6 @@
 using FluentAssertions;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.WebView;
 
 namespace SelfClaw.Tests.Core.Storage;
 
@@ -30,20 +29,20 @@ public sealed class MediaAssetUriResolverTests
     }
 
     [Fact]
-    public void WebViewVirtualHostAssetResolver_maps_relative_paths_to_virtual_hosts_and_rejects_escapes()
+    public void LocalFileAssetUriResolver_preserves_hash_and_percent_characters_in_root_path()
     {
-        var resolver = new WebViewVirtualHostAssetResolver();
+        var root = Path.Combine(Path.GetTempPath(), "SelfClawTests", $"C#Dev%20-{Guid.NewGuid():N}");
+        var paths = StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets"));
+        var resolver = new LocalFileAssetUriResolver(paths);
 
-        var attachmentUri = resolver.ResolveAttachmentUri("conv-1/image 1.png");
-        attachmentUri.AbsoluteUri.Should().Be("https://attachments.selfclaw.local/conv-1/image%201.png");
+        var attachmentUri = resolver.ResolveAttachmentUri("conv-1/file#1%20.png");
+        attachmentUri.IsFile.Should().BeTrue();
+        attachmentUri.Fragment.Should().BeEmpty();
+        attachmentUri.LocalPath.Should().Be(Path.Combine(AttachmentPathRules.ResolveRoot(root), "conv-1", "file#1%20.png"));
 
-        var generatedUri = resolver.ResolveGeneratedImageUri(@"20261217\render.png");
-        generatedUri.AbsoluteUri.Should().Be("https://generated-images.selfclaw.local/20261217/render.png");
-
-        var rooted = () => resolver.ResolveAttachmentUri(@"C:\secret.png");
-        rooted.Should().Throw<ArgumentException>();
-
-        var traversal = () => resolver.ResolveGeneratedImageUri("../secret.png");
-        traversal.Should().Throw<ArgumentException>();
+        var generatedUri = resolver.ResolveGeneratedImageUri("20261218/gen.png");
+        generatedUri.IsFile.Should().BeTrue();
+        generatedUri.Fragment.Should().BeEmpty();
+        generatedUri.LocalPath.Should().Be(Path.Combine(GeneratedImagePathRules.ResolveRoot(root), "20261218", "gen.png"));
     }
 }

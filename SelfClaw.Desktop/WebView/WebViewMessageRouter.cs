@@ -141,7 +141,7 @@ internal sealed class WebViewMessageRouter : IDisposable
             {
                 return await RouteDocumentAsync(document.RootElement, ownerHandle, cancellationToken);
             }
-            catch (OperationCanceledException) { throw; }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
             catch (Exception exception)
             {
                 _logger.LogError(exception, "WebView command {Command} failed. RequestId={RequestId}",

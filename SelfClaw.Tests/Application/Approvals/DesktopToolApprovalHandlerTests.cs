@@ -1,6 +1,4 @@
 using SelfClaw.Application.Approvals;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using FluentAssertions;
 using SelfClaw.Core.Runtime;
 

@@ -71,7 +71,6 @@ internal sealed class ActivityPanelPublisher : IDisposable
 
     public void Dispose()
     {
-        _dispatcher.VerifyAccess();
         if (_disposed)
         {
             return;

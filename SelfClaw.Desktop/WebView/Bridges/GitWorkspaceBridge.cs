@@ -110,7 +110,7 @@ internal sealed class GitWorkspaceBridge
 
             return BuildResponse(requestId, state, null, null, state.HasMergeConflicts, true);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

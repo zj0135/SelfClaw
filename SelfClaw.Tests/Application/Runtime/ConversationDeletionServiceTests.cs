@@ -5,8 +5,6 @@ using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Subagents;
 using SelfClaw.Tests.TestDoubles;

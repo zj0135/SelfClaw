@@ -209,7 +209,6 @@ public sealed partial class MainWindow : Window
 
             TranscriptView.Source = new Uri($"https://{AssetsHostName}/TranscriptVue/index.html");
         }
-        catch (OperationCanceledException) { throw; }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Failed to initialize the WebView transcript host.");
@@ -379,10 +378,6 @@ public sealed partial class MainWindow : Window
                 new WindowInteropHelper(this).Handle,
                 e.Source);
             await ApplyWebViewHostCommandAsync(command);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
         }
         catch (Exception exception)
         {

@@ -63,7 +63,7 @@ internal sealed class DirectCompressionSettingsBridge : IDisposable
                 : await _settingsService.GetAsync(cancellationToken);
             return (BuildResponse(requestId, policy), null);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

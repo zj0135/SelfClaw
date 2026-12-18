@@ -74,7 +74,14 @@ public sealed partial class ChatSessionViewModel : ObservableObject, IDisposable
         _navigation = navigation;
         _dispatcher = dispatcher;
         _logger = logger;
-        _requestFactory = BuildProjectionRequest;
+        _requestFactory = autoScroll => BuildProjectionRequest(
+            autoScroll,
+            selectionState,
+            conversationSessions,
+            runs,
+            workspaces,
+            composer,
+            navigation);
 
         _streamingTimer = timerFactory.Create(StreamingPublishInterval);
         _streamingTimer.Tick += OnStreamingTimerTick;
@@ -256,13 +263,14 @@ public sealed partial class ChatSessionViewModel : ObservableObject, IDisposable
 
     private async Task StopDirectTurnAsync(Guid conversationId)
     {
+        if (_conversationInputs is not { } conversationInputs)
+        {
+            return;
+        }
+
         try
         {
-            await _conversationInputs!.StopAsync(conversationId);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
+            await conversationInputs.StopAsync(conversationId);
         }
         catch (Exception exception)
         {
@@ -330,15 +338,22 @@ public sealed partial class ChatSessionViewModel : ObservableObject, IDisposable
         _lastStreamingPublishAtUtc = DateTimeOffset.UtcNow;
     }
 
-    private TranscriptProjectionRequest BuildProjectionRequest(bool autoScroll)
+    private static TranscriptProjectionRequest BuildProjectionRequest(
+        bool autoScroll,
+        ShellSelectionState selectionState,
+        ConversationSessionCoordinator conversationSessions,
+        ConversationRunCoordinator runs,
+        WorkspaceSelectorViewModel workspaces,
+        ComposerViewModel composer,
+        ConversationNavigationViewModel navigation)
     {
-        var selectedAgent = _composer!.ResolveSelectedAgent();
-        var transcript = _conversationSessions!.CaptureSelectedTranscript();
-        var isBusy = _conversationSessions.IsSelectedRunning;
-        var isContinuation = isBusy && _conversationSessions.IsSelectedContinuation;
-        var activityText = isBusy ? _conversationSessions.SelectedActivityText : null;
-        var selectedConversationId = _navigation!.SelectedConversation?.Id;
-        var runningConversationIds = _runs!.RunningConversationIds.ToHashSet();
+        var selectedAgent = composer.ResolveSelectedAgent();
+        var transcript = conversationSessions.CaptureSelectedTranscript();
+        var isBusy = conversationSessions.IsSelectedRunning;
+        var isContinuation = isBusy && conversationSessions.IsSelectedContinuation;
+        var activityText = isBusy ? conversationSessions.SelectedActivityText : null;
+        var selectedConversationId = navigation.SelectedConversation?.Id;
+        var runningConversationIds = runs.RunningConversationIds.ToHashSet();
         if (isBusy && selectedConversationId is { } selectedId)
         {
             runningConversationIds.Add(selectedId);
@@ -348,8 +363,8 @@ public sealed partial class ChatSessionViewModel : ObservableObject, IDisposable
             transcript.Messages,
             transcript.Turns,
             transcript.ToolRuns,
-            _navigation.GetNavigationConversations(),
-            _workspaces!.WorkspaceRoots,
+            navigation.GetNavigationConversations(),
+            workspaces.WorkspaceRoots,
             selectedConversationId,
             autoScroll,
             isBusy,
@@ -357,13 +372,13 @@ public sealed partial class ChatSessionViewModel : ObservableObject, IDisposable
             selectedAgent.Mode.ToString().ToLowerInvariant(),
             selectedAgent.Id,
             selectedAgent.Name,
-            _selectionState!.CapabilityRevision,
-            _composer.SelectedToolPermissionModeWire,
+            selectionState.CapabilityRevision,
+            composer.SelectedToolPermissionModeWire,
             isContinuation,
             transcript.Compactions,
-            isBusy ? _conversationSessions.SelectedLiveUsage : null,
+            isBusy ? conversationSessions.SelectedLiveUsage : null,
             runningConversationIds,
-            _conversationSessions.SelectedCompactionTriggerTokens);
+            conversationSessions.SelectedCompactionTriggerTokens);
     }
 
     private void NotifyStatePropertiesChanged()

@@ -8,7 +8,6 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Application.ImageGeneration;
 using SelfClaw.Core.Models;
-using GeneratedImageItem = SelfClaw.Presentation.ImageGeneration.GeneratedImageItem;
 
 namespace SelfClaw.Desktop.WebView.Bridges;
 
@@ -162,7 +161,7 @@ internal sealed class ImageGenerationBridge
         };
     }
 
-    private static GeneratedImageItem ToImageWire(GeneratedImageArtifact artifact)
+    private static SelfClaw.Presentation.ImageGeneration.GeneratedImageItem ToImageWire(GeneratedImageArtifact artifact)
         => new(artifact.Id, artifact.ImageUri.AbsoluteUri, artifact.RevisedPrompt);
 
     private static object ToModelWire(ImageGenerationModelItem item)

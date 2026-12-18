@@ -59,7 +59,7 @@ internal sealed class ActivityPanelBridge
                     throw new ArgumentException("unsupported-activity-operation");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

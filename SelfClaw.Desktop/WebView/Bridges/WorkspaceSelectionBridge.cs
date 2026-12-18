@@ -90,7 +90,7 @@ internal sealed class WorkspaceSelectionBridge
             cancellationToken.ThrowIfCancellationRequested();
             return await BuildStateResponseAsync(requestId, cancellationToken: cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }
@@ -203,7 +203,7 @@ internal sealed class WorkspaceSelectionBridge
                 entryLimit = listing.EntryLimit
             };
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

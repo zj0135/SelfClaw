@@ -23,7 +23,11 @@ internal sealed class AgentSettingsBridge
 
     private readonly AgentSettingsService _service;
 
-    public AgentSettingsBridge(AgentSettingsService service) => _service = service;
+    public AgentSettingsBridge(AgentSettingsService service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        _service = service;
+    }
 
     public async Task<object?> TryHandleAsync(
         string type,
@@ -135,7 +139,7 @@ internal sealed class AgentSettingsBridge
 
             return response;
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

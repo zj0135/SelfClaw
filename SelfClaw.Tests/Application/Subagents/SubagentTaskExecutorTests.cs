@@ -1,6 +1,4 @@
 using SelfClaw.Application.Approvals;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using FluentAssertions;

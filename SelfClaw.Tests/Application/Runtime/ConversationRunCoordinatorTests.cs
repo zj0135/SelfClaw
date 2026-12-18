@@ -3,8 +3,6 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Tests.TestDoubles;
 

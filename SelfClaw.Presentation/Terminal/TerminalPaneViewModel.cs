@@ -51,7 +51,10 @@ public sealed partial class TerminalPaneViewModel : ObservableObject, IDisposabl
         => _controller.SetDeliveryReady(isReady);
 
     public Task WriteInputAsync(string input)
-        => _controller.WriteInputAsync(input);
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return _controller.WriteInputAsync(input);
+    }
 
     public void Resize(int columns, int rows)
         => _controller.Resize(columns, rows);
@@ -80,9 +83,7 @@ public sealed partial class TerminalPaneViewModel : ObservableObject, IDisposabl
     public void RequestFocus()
         => _controller.RequestFocus();
 
-    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
-
-    public async ValueTask DisposeAsync()
+    public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
@@ -91,8 +92,12 @@ public sealed partial class TerminalPaneViewModel : ObservableObject, IDisposabl
             _controller.FocusRequested -= OnFocusRequested;
             _controller.ClearRequested -= OnClearRequested;
         }
+    }
 
-        await _controller.DisposeAsync();
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
     }
 
     private void OnStateChanged(TerminalSessionState state)

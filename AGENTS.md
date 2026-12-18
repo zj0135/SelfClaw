@@ -23,7 +23,6 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 3. **桌面并发**：run handle 独占回合生命周期；SessionCoordinator 独占选择与快照替换；`ConversationRuntimeState` 只串行化内容变更，不持运行标志。
 4. **关闭顺序**：停受理 → 取消并等待活动 → 释放 UI → dispose 服务 → 停 WPF；`OnExit` 只做同步兜底。
 5. **定义目录**：Agent 定义在 `{AppData}\agents\`，子代理定义在 `{AppData}\subagents\`；会话绑定的定义缺失时保持不可用并拒绝执行。
-6. **宿主分层边界**：`Core`、`Infrastructure`、`Application`、`Presentation` 保持纯 `net10.0`（零 WPF/WebView2/Windows API）；`Application` 绝不引用 `Infrastructure`/`Presentation`/`Platform.Windows`；`Platform.Windows` 不启用 `UseWPF`；`Desktop` 仅保留组合根、WPF/托盘平台胶水与 `WebView/Bridges` / `WebView/Delivery` 薄协议层。边界由 `SelfClaw.Tests/Architecture/AssemblyDependencyGuardTests.cs` 门禁强制校验。
 6. **工具审批**：Direct 工具审批（默认 `RequireApproval`）只有 Vue 审批栏或 Windows toast 能裁决；没有超时自动拒绝；订阅者失败、调用方取消或关闭即拒绝。`ask_user`（模型主动提问）**不是审批**：`FullAccess` 下同样阻塞等待，且自动化/子代理/continuation 回合不绑定它（无界面会死锁）；`requestId` 是 WebView 传输关联键，提问批次 id 走 `questionRequestId`，两者不得混用。
 7. **WPF**：`WindowStyle` 必须保持 `SingleBorderWindow`。
 8. **会话删除**：先墓碑 → 停回合 → 取消并限时等待子任务 → 才做 SQLite 级联；超时中止删除；列表与导航只接受 `ConversationKind.Interactive`。
@@ -33,6 +32,7 @@ dotnet run --project SelfClaw.Desktop/SelfClaw.Desktop.csproj
 12. **输入框 chip 与 token**：技能 `[/id]` 是宿主契约（`SkillTokenParser` 独占 `[/…]` 形态，Direct 剥离并注入）；文件引用 `@path`（含空白或特殊字符时 `@"..."`）与指令 `/name` 是纯文本约定，宿主不解析、不剥离。不要为文件 / 指令引入第二套宿主 token 解析；转录 `file_mention` 规则与 `renderers/composerText.js` 的裸路径字符类必须保持一致。
 13. **网络出口**：所有 .NET 出站必须经 `AiProviderHttpClientProvider`（handler 由 `NetworkProxyHttpHandler` 构造），新增出站路径要么走它，要么用 `NetworkProxyEnvironment` 给自建子进程注入出口；`SocketsHttpHandler` 默认跟随系统代理，所以「本地网络」必须显式 `UseProxy = false`。WebView2 不接入代理（理由见 `docs/network-proxy-design.md` §5），Skill 脚本 / 终端 / Git 命令刻意不注入。
 14. **主进程单例**：一个登录会话只允许一个 SelfClaw 主进程（`Local\SelfClaw.Desktop` mutex）。后启动的进程只负责置位命名事件把已有窗口叫到前面，然后立刻退出——不得建宿主、不得碰数据库；已有实例的信号绝不能丢（窗口没建好就到的请求要补放）。详见 `docs/single-instance-design.md`。
+15. **宿主分层边界**：`Core`、`Infrastructure`、`Application`、`Presentation` 保持纯 `net10.0`（零 WPF/WebView2/Windows API）；`Application` 绝不引用 `Infrastructure`/`Presentation`/`Platform.Windows`；`Platform.Windows` 不启用 `UseWPF`；`Desktop` 仅保留组合根、WPF/托盘平台胶水与 `WebView/Bridges` / `WebView/Delivery` 薄协议层。边界由 `SelfClaw.Tests/Architecture/AssemblyDependencyGuardTests.cs` 门禁强制校验。
 
 ## 代码约定
 

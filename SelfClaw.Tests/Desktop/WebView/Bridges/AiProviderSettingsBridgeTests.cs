@@ -143,6 +143,20 @@ public sealed class AiProviderSettingsBridgeTests
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
 
+    [Fact]
+    public async Task TryHandleAsync_converts_non_caller_timeout_cancellation_into_error_response()
+    {
+        var service = new RecordingSettingsService { NextException = new TaskCanceledException("HTTP timeout") };
+        var bridge = new AiProviderSettingsBridge(service, service);
+        using var document = JsonDocument.Parse(AddRequestId(ProviderPayload(), "timeout-req"));
+
+        var response = await bridge.TryHandleAsync("ai-providers/fetch-models", document.RootElement);
+
+        var responseJson = SerializeResponse(response);
+        responseJson.GetProperty("requestId").GetString().Should().Be("timeout-req");
+        responseJson.GetProperty("error").GetString().Should().Contain("HTTP timeout");
+    }
+
     private static JsonElement SerializeResponse(object? response)
     {
         response.Should().NotBeNull();
@@ -205,6 +219,7 @@ public sealed class AiProviderSettingsBridgeTests
 
         public List<string> Calls { get; } = [];
         public bool ObserveCancellation { get; init; }
+        public Exception? NextException { get; init; }
 
         public Task<AiProviderSettingsState> GetStateAsync(CancellationToken cancellationToken = default)
         {
@@ -288,6 +303,11 @@ public sealed class AiProviderSettingsBridgeTests
             if (ObserveCancellation)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            if (NextException is not null)
+            {
+                throw NextException;
             }
         }
 

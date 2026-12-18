@@ -4,8 +4,6 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Application.ConversationInputs;

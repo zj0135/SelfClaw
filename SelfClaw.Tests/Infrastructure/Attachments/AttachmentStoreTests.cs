@@ -7,8 +7,6 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Options;
 using SelfClaw.Core.Storage;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Infrastructure.Attachments;
 using SelfClaw.Tests.TestDoubles;

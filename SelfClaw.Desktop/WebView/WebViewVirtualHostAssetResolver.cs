@@ -12,6 +12,8 @@ internal sealed class WebViewVirtualHostAssetResolver : IMediaAssetUriResolver
     internal const string AttachmentHostName = "attachments.selfclaw.local";
     internal const string GeneratedImageHostName = "generated-images.selfclaw.local";
 
+    private static readonly char[] InvalidSegmentChars = Path.GetInvalidFileNameChars();
+
     public Uri ResolveAttachmentUri(string relativePath)
         => BuildVirtualHostUri(AttachmentHostName, relativePath);
 
@@ -30,7 +32,8 @@ internal sealed class WebViewVirtualHostAssetResolver : IMediaAssetUriResolver
             .Replace(Path.DirectorySeparatorChar, '/')
             .Replace(Path.AltDirectorySeparatorChar, '/');
         var segments = normalized.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length == 0 || segments.Any(segment => segment is "." or ".."))
+        if (segments.Length == 0 ||
+            segments.Any(segment => segment is "." or ".." || segment.IndexOfAny(InvalidSegmentChars) >= 0))
         {
             throw new ArgumentException(
                 $"Media asset path '{relativePath}' contains invalid traversal segments.",

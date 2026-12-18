@@ -62,7 +62,7 @@ internal sealed class WorkspaceToolsSettingsBridge : IDisposable
                 : await _settingsService.GetPreferenceAsync(cancellationToken);
             return (BuildResponse(requestId, preference), null);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

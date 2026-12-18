@@ -22,6 +22,10 @@ internal sealed class ConversationInputBridge
     public ConversationInputBridge(ConversationInputService inputs, ConversationInputPublisher publisher,
         WebViewHostChannel channel, IUiDispatcher dispatcher)
     {
+        ArgumentNullException.ThrowIfNull(inputs);
+        ArgumentNullException.ThrowIfNull(publisher);
+        ArgumentNullException.ThrowIfNull(channel);
+        ArgumentNullException.ThrowIfNull(dispatcher);
         _inputs = inputs;
         _publisher = publisher;
         _channel = channel;
@@ -81,7 +85,7 @@ internal sealed class ConversationInputBridge
                     throw new ArgumentException("unsupported-conversation-input-operation");
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

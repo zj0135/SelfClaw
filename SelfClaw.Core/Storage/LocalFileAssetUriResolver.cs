@@ -29,13 +29,37 @@ public sealed class LocalFileAssetUriResolver : IMediaAssetUriResolver
                 nameof(relativePath));
         }
 
-        return new Uri(fullPath, UriKind.Absolute);
+        return CreateFileUri(fullPath);
     }
 
     public Uri ResolveGeneratedImageUri(string relativePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(relativePath);
         var fullPath = GeneratedImagePathRules.ResolveFullPath(_generatedImagesRoot, relativePath);
-        return new Uri(fullPath, UriKind.Absolute);
+        return CreateFileUri(fullPath);
+    }
+
+    private static Uri CreateFileUri(string fullPath)
+    {
+        // Passing a raw Windows path to new Uri(string) treats '#' as a URI fragment and misinterprets '%xx'.
+        var normalized = Path.GetFullPath(fullPath).Replace('\\', '/');
+        var segments = normalized.Split('/');
+        for (var index = 0; index < segments.Length; index++)
+        {
+            var segment = segments[index];
+            if (index == 0 && segment.Length == 2 && char.IsAsciiLetter(segment[0]) && segment[1] == ':')
+            {
+                continue;
+            }
+
+            segments[index] = Uri.EscapeDataString(segment);
+        }
+
+        var prefix = normalized.StartsWith("//", StringComparison.Ordinal)
+            ? "file:"
+            : normalized.StartsWith('/')
+                ? "file://"
+                : "file:///";
+        return new Uri(prefix + string.Join('/', segments), UriKind.Absolute);
     }
 }

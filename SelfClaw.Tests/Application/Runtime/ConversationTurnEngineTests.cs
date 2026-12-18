@@ -9,8 +9,6 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Application.AgentActivity;
-using SelfClaw.Desktop.WebView.Bridges;
-using SelfClaw.Desktop.WebView.Delivery;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Core.Options;
 using SelfClaw.Tests.TestDoubles;

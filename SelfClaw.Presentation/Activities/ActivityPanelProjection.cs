@@ -1,5 +1,3 @@
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
@@ -14,11 +12,12 @@ public sealed class ActivityPanelProjection
     public const int MaximumPayloadBytes = 256 * 1024;
     public const int MaximumBlocks = 64;
 
-    private static readonly JsonSerializerOptions BudgetJsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    };
+    private const int EnvelopeOverheadBytes = 2048;
+    private const int SectionOverheadBytes = 640;
+    private const int TaskOverheadBytes = 640;
+    private const int DetailOverheadBytes = 1024;
+    private const int SegmentOverheadBytes = 320;
+    private const int OutcomeOverheadBytes = 256;
 
     private readonly TranscriptMessageProjector _messages;
 
@@ -64,13 +63,17 @@ public sealed class ActivityPanelProjection
             detailError,
             SelectedTask: detail is null && snapshot is not null ? ToTask(snapshot.Activity) : null);
 
-        var state = new ActivityPanelState(query.ParentConversationId, [section]);
+        return EnforcePayloadBudget(new ActivityPanelState(query.ParentConversationId, [section]));
+    }
+
+    private static ActivityPanelState EnforcePayloadBudget(ActivityPanelState state)
+    {
         // Leave headroom for any shell envelope metadata (subscription/revision/correlation) so the
         // bounded state fits within the 256 KiB ceiling regardless of the active UI host.
         for (var maximum = 4096; ; maximum /= 2)
         {
             state = Limit(state, maximum);
-            if (JsonSerializer.SerializeToUtf8Bytes(state, BudgetJsonOptions).Length <= MaximumPayloadBytes - 2048)
+            if (EstimatePayloadBytes(state) <= MaximumPayloadBytes - EnvelopeOverheadBytes)
             {
                 return state;
             }
@@ -230,6 +233,122 @@ public sealed class ActivityPanelProjection
             task.DeliveryError,
             activity.RecordingError,
             false);
+    }
+
+    private static int EstimatePayloadBytes(ActivityPanelState state)
+    {
+        var total = 256 + MeasureTextBytes(state.StateError);
+        foreach (var section in state.Sections)
+        {
+            total += SectionOverheadBytes
+                + MeasureTextBytes(section.Cursor)
+                + MeasureTextBytes(section.NextCursor)
+                + MeasureTextBytes(section.DetailError);
+            foreach (var task in section.Tasks)
+            {
+                total += EstimateTaskBytes(task);
+            }
+
+            if (section.SelectedTask is { } selectedTask)
+            {
+                total += EstimateTaskBytes(selectedTask);
+            }
+
+            if (section.Detail is { } detail)
+            {
+                total += EstimateDetailBytes(detail);
+            }
+        }
+
+        return total;
+    }
+
+    private static int EstimateDetailBytes(ActivityPanelDetail detail)
+    {
+        var total = DetailOverheadBytes
+            + EstimateTaskBytes(detail.Task)
+            + MeasureTextBytes(detail.TaskText)
+            + MeasureTextBytes(detail.ContentVersion)
+            + MeasureTextBytes(detail.ContentOrigin)
+            + MeasureTextBytes(detail.HistoryCompleteness)
+            + EstimateOutcomeBytes(detail.TurnOutcome);
+        if (detail.Message is { } message)
+        {
+            total += 512
+                + MeasureTextBytes(message.Id)
+                + MeasureTextBytes(message.Role)
+                + MeasureTextBytes(message.Status)
+                + MeasureTextBytes(message.Timestamp)
+                + EstimateOutcomeBytes(message.TurnOutcome);
+            foreach (var segment in message.Segments)
+            {
+                total += EstimateSegmentBytes(segment);
+            }
+        }
+
+        foreach (var tool in detail.UnplacedTools)
+        {
+            total += EstimateSegmentBytes(tool);
+        }
+
+        return total;
+    }
+
+    private static int EstimateTaskBytes(ActivityPanelTask task)
+        => TaskOverheadBytes
+            + MeasureTextBytes(task.SubagentId)
+            + MeasureTextBytes(task.SubagentName)
+            + MeasureTextBytes(task.TaskPreview)
+            + MeasureTextBytes(task.Status)
+            + MeasureTextBytes(task.Phase)
+            + MeasureTextBytes(task.ModelDisplayName)
+            + MeasureTextBytes(task.ErrorCode)
+            + MeasureTextBytes(task.ErrorMessage)
+            + MeasureTextBytes(task.DeliveryStatus)
+            + MeasureTextBytes(task.DeliveryError)
+            + MeasureTextBytes(task.RecordingError);
+
+    private static int EstimateSegmentBytes(TranscriptRenderSegment segment)
+        => SegmentOverheadBytes
+            + MeasureTextBytes(segment.SegmentId)
+            + MeasureTextBytes(segment.Kind)
+            + MeasureTextBytes(segment.Markdown)
+            + MeasureTextBytes(segment.DetailText)
+            + MeasureTextBytes(segment.Text)
+            + MeasureTextBytes(segment.ToolName)
+            + MeasureTextBytes(segment.SourceKind)
+            + MeasureTextBytes(segment.SourceId)
+            + MeasureTextBytes(segment.DisplayName)
+            + MeasureTextBytes(segment.Status)
+            + MeasureTextBytes(segment.DurationText);
+
+    private static int EstimateOutcomeBytes(TranscriptTurnOutcome? outcome)
+        => outcome is null
+            ? 0
+            : OutcomeOverheadBytes
+                + MeasureTextBytes(outcome.TurnId)
+                + MeasureTextBytes(outcome.Status)
+                + MeasureTextBytes(outcome.ErrorMessage);
+
+    private static int MeasureTextBytes(string? value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return 0;
+        }
+
+        var bytes = 0;
+        foreach (var character in value)
+        {
+            bytes += character switch
+            {
+                '\b' or '\f' or '\n' or '\r' or '\t' or '"' or '\\' => 2,
+                < (char)0x20 or '<' or '>' or '&' or '\'' or '+' or >= (char)0x80 => 6,
+                _ => 1
+            };
+        }
+
+        return bytes;
     }
 
     private static string? ClipNullable(string? value, int maximum) => value is null ? null : Clip(value, maximum);

@@ -21,6 +21,10 @@ public sealed class AgentSettingsService : IAgentRuntimeDefinitionSource
     public AgentSettingsService(DesktopAgentDefinitionService agents, SubagentDefinitionCatalog subagents,
         IExtensionSettingsService extensions, IExtensionStateChangeNotifier changes, ILogger<AgentSettingsService>? logger = null)
     {
+        ArgumentNullException.ThrowIfNull(agents);
+        ArgumentNullException.ThrowIfNull(subagents);
+        ArgumentNullException.ThrowIfNull(extensions);
+        ArgumentNullException.ThrowIfNull(changes);
         _agents = agents;
         _subagents = subagents;
         _extensions = extensions;

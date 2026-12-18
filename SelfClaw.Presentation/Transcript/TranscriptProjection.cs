@@ -172,10 +172,10 @@ public sealed class TranscriptProjection
         {
             // The running turn's published snapshot supersedes whatever a boundary commit already wrote for
             // it: both come from the same accumulator, so adding them would count the same tokens twice.
-            var isLiveTurn = liveUsage is { } live && live.TurnId == turn.Id;
-            var usage = isLiveTurn ? Overlay(liveUsage!.Usage, turn.Usage) : turn.Usage;
+            var activeLive = liveUsage is { } candidate && candidate.TurnId == turn.Id ? candidate : null;
+            var usage = activeLive is not null ? Overlay(activeLive.Usage, turn.Usage) : turn.Usage;
             if (usage is null) continue;
-            liveTurnSeen |= isLiveTurn;
+            liveTurnSeen |= activeLive is not null;
             inputTokens += usage.InputTokens ?? 0;
             outputTokens += usage.OutputTokens ?? 0;
             // Summed like the input it is a share of, so the session hit rate stays comparable to the totals.
@@ -185,7 +185,7 @@ public sealed class TranscriptProjection
             if (usage.LastRequestInputTokens is int requestInputTokens) lastRequestInputTokens = requestInputTokens;
             if (usage.ContextTokens is int contextTokens) lastContextTokens = contextTokens;
             if (usage.ContextWindowTokens is int windowTokens) contextWindowTokens = windowTokens;
-            if (isLiveTurn) contextIsEstimated = liveUsage!.IsEstimated;
+            if (activeLive is not null) contextIsEstimated = activeLive.IsEstimated;
         }
 
         // A run can publish before its turn record reaches the snapshot; its totals still belong to the session.

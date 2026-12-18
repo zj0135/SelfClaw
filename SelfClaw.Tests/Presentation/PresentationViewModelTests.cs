@@ -102,6 +102,7 @@ public sealed class PresentationViewModelTests
         var dispatcher = new ImmediateUiDispatcher();
         var timerFactory = new ManualUiTimerFactory();
         var controller = new TerminalSessionController(factory, dispatcher, timerFactory);
+        await using var _ = controller;
         await using var viewModel = new TerminalPaneViewModel(controller, dispatcher);
 
         var states = new List<TerminalSessionState>();
@@ -127,6 +128,9 @@ public sealed class PresentationViewModelTests
 
         await viewModel.RestartAsync();
         clearCount.Should().Be(1);
+
+        viewModel.Dispose();
+        controller.IsRunning.Should().BeTrue("disposing the pane ViewModel only unsubscribes events and must not dispose the shared controller");
     }
 
     [Fact]

@@ -193,21 +193,29 @@ public sealed partial class ActivityPanelViewModel : ObservableObject, IDisposab
 
     public void Dispose()
     {
-        _dispatcher.VerifyAccess();
         if (_disposed)
         {
             return;
         }
 
         _disposed = true;
-        Reset();
         _activity.Changed -= OnActivityChanged;
         _source.PropertyChanged -= OnSourceChanged;
+        if (_dispatcher.CheckAccess())
+        {
+            Reset();
+        }
+        else
+        {
+            _query = null;
+            _dirty = false;
+            _pumping = false;
+        }
     }
 
     private async Task RespondAsync(ActivityPanelSubscription query, string? requestId, CancellationToken cancellationToken)
     {
-        var state = await BuildAsync(query, cancellationToken).ConfigureAwait(false);
+        var state = await BuildAsync(query, cancellationToken);
         await _dispatcher.InvokeAsync(() =>
         {
             if (!IsCurrent(query))
@@ -221,7 +229,16 @@ public sealed partial class ActivityPanelViewModel : ObservableObject, IDisposab
     }
 
     private Task<ActivityPanelState> BuildAsync(ActivityPanelSubscription query, CancellationToken cancellationToken)
-        => Task.Run(() => _builder.BuildAsync(query.ToQuery(), cancellationToken), cancellationToken);
+        => Task.Run(() => _builder.BuildAsync(ToQuery(query), cancellationToken), cancellationToken);
+
+    private static ActivityPanelQuery ToQuery(ActivityPanelSubscription subscription)
+        => new(
+            subscription.ParentConversationId,
+            subscription.Cursor,
+            subscription.DetailSelectionId,
+            subscription.TaskId,
+            subscription.BlockOffset,
+            subscription.ContentVersion);
 
     private void OnActivityChanged(Guid parent)
     {

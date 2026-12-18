@@ -55,11 +55,6 @@ internal sealed class TranscriptMessageProjector
             TurnOutcome: CreateTurnOutcome(turn));
     }
 
-    private static TranscriptTurnOutcome CreateTurnOutcome(ConversationTurnRecord turn)
-        => new(turn.Id.ToString("D"), turn.Status.ToString().ToLowerInvariant(), turn.ErrorMessage,
-            turn.CompletedAtUtc is { } completed ? Math.Max(0L, (long)(completed - turn.StartedAtUtc).TotalMilliseconds) : null,
-            turn.Usage);
-
     internal void PruneToolSegmentCache(IReadOnlyList<ToolExecutionRecord> toolRuns)
     {
         if (_toolSegmentCache.Count == 0)
@@ -73,6 +68,11 @@ internal sealed class TranscriptMessageProjector
             _toolSegmentCache.Remove(staleId);
         }
     }
+
+    private static TranscriptTurnOutcome CreateTurnOutcome(ConversationTurnRecord turn)
+        => new(turn.Id.ToString("D"), turn.Status.ToString().ToLowerInvariant(), turn.ErrorMessage,
+            turn.CompletedAtUtc is { } completed ? Math.Max(0L, (long)(completed - turn.StartedAtUtc).TotalMilliseconds) : null,
+            turn.Usage);
 
     private IReadOnlyList<TranscriptRenderSegment> BuildSegments(
         MessageRecord message,

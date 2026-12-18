@@ -7,13 +7,14 @@ using SelfClaw.Core.Runtime;
 
 namespace SelfClaw.Presentation.Activities;
 
-public sealed class ActivityPanelSnapshotBuilder
+public sealed class ActivityPanelSnapshotBuilder : IDisposable
 {
     private readonly SubagentActivityService _activity;
     private readonly ActivityPanelProjection _projection;
     private readonly ILogger<ActivityPanelSnapshotBuilder> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private long _captureSequence;
+    private int _disposed;
 
     public ActivityPanelSnapshotBuilder(
         SubagentActivityService activity,
@@ -30,6 +31,7 @@ public sealed class ActivityPanelSnapshotBuilder
     public async Task<ActivityPanelState> BuildAsync(ActivityPanelQuery query, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(query);
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -52,6 +54,14 @@ public sealed class ActivityPanelSnapshotBuilder
         finally
         {
             _gate.Release();
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _gate.Dispose();
         }
     }
 

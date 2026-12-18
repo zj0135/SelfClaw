@@ -108,8 +108,11 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
         {
             _subscriptionId = null;
             _conversationId = null;
+            _currentDomainState = null;
+            _currentState = null;
             OnPropertyChanged(nameof(ActiveSubscriptionId));
             OnPropertyChanged(nameof(ActiveConversationId));
+            NotifyStatePropertiesChanged();
         }
     }
 
@@ -128,7 +131,10 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
         int expectedRevision,
         string prompt,
         CancellationToken cancellationToken = default)
-        => RequireInputService().EditAsync(inputId, expectedRevision, prompt, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(prompt);
+        return RequireInputService().EditAsync(inputId, expectedRevision, prompt, cancellationToken);
+    }
 
     public Task<ConversationInputUpdateResult> CancelAsync(
         Guid inputId,
@@ -141,7 +147,10 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
         long expectedQueueRevision,
         string reason = ConversationInputReason.QueuePaused,
         CancellationToken cancellationToken = default)
-        => RequireInputService().PauseAsync(conversationId, expectedQueueRevision, reason, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return RequireInputService().PauseAsync(conversationId, expectedQueueRevision, reason, cancellationToken);
+    }
 
     public Task<ConversationInputQueueState> ResumeAsync(
         Guid conversationId,
@@ -179,6 +188,8 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
         _runs.Changed -= OnRunChanged;
         _subscriptionId = null;
         _conversationId = null;
+        _currentDomainState = null;
+        _currentState = null;
     }
 
     public static ConversationQueueState ProjectState(ConversationInputQueueState state)
@@ -255,10 +266,6 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
 
             await RefreshAsync(null, CancellationToken.None);
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
         catch (Exception exception)
         {
             _logger.LogError(exception, "Failed to refresh the queue state for {ConversationId}.", expectedConversation);
@@ -272,8 +279,7 @@ public sealed partial class ConversationQueueViewModel : ObservableObject, IDisp
             return;
         }
 
-        var state = await Task.Run(() => _store.GetQueueStateAsync(conversationId, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
+        var state = await Task.Run(() => _store.GetQueueStateAsync(conversationId, cancellationToken), cancellationToken);
         await _dispatcher.InvokeAsync(() =>
         {
             if (_disposed || _conversationId != conversationId || _subscriptionId != subscriptionId)

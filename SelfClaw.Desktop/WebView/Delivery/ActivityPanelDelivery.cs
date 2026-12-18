@@ -74,7 +74,6 @@ internal sealed class ActivityPanelDelivery : IDisposable
 
     public void Dispose()
     {
-        _dispatcher.VerifyAccess();
         if (_disposed) return;
         _disposed = true;
         ResetState();
