@@ -1,8 +1,8 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
-using SelfClaw.Desktop.Services.Transcript;
 using System.Text.Json;
 using FluentAssertions;
+using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.WebView;

@@ -2,12 +2,11 @@ using SelfClaw.Core.Runtime;
 using System.Text.Json;
 using FluentAssertions;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Activities;
-using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Application.Subagents.Models;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Agents.Subagents.Runtime;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Activities;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Activities;
@@ -36,10 +35,13 @@ public sealed class ActivityPanelProjectionTests
             Task = metadata.Task with { TaskId = Guid.NewGuid(), TaskPreview = large, ErrorMessage = large, DeliveryError = large }
         }).ToArray();
         page = page with { Activities = manyTasks };
-        var query = new ActivityPanelQuery(Guid.NewGuid(), task.ParentConversationId, 1, DetailSelectionId: Guid.NewGuid(), TaskId: task.Id);
-        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault());
-        var state = projection.Build(query, page, snapshot, false) with { RequestId = new string('r', 128), Revision = long.MaxValue };
-        var bytes = WebViewHostChannel.SerializeToUtf8Bytes(state);
+        var query = new ActivityPanelQuery(task.ParentConversationId, DetailSelectionId: Guid.NewGuid(), TaskId: task.Id);
+        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver());
+        var state = projection.Build(query, page, snapshot, false);
+        var wireState = new SelfClaw.Desktop.Services.Activities.Models.ActivityPanelWireState(
+            Guid.NewGuid(), state.ParentConversationId, long.MaxValue, state.Sections,
+            RequestId: new string('r', 128), StateError: state.StateError);
+        var bytes = WebViewHostChannel.SerializeToUtf8Bytes(wireState);
         bytes.Length.Should().BeLessThanOrEqualTo(256 * 1024);
         var window = state.Sections.Single().Detail ?? throw new InvalidOperationException();
         window.TotalBlocks.Should().Be(80);
@@ -83,8 +85,8 @@ public sealed class ActivityPanelProjectionTests
         var page = await context.Service.ListAsync(new SubagentActivityQuery(task.ParentConversationId));
         var detail = await context.Service.GetDetailAsync(task.ParentConversationId, task.Id)
             ?? throw new InvalidOperationException("Missing no-output completion.");
-        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault());
-        var result = projection.Build(new ActivityPanelQuery(Guid.NewGuid(), task.ParentConversationId, 1),
+        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver());
+        var result = projection.Build(new ActivityPanelQuery(task.ParentConversationId),
             page, detail, false).Sections[0].Detail ?? throw new InvalidOperationException("Missing wire detail.");
 
         result.Message.Should().BeNull();
@@ -114,8 +116,8 @@ public sealed class ActivityPanelProjectionTests
         var tool = new ToolExecutionRecord(Guid.NewGuid(), task.ChildConversationId, "read_file", "{}",
             ToolExecutionStatus.Completed, "recorded", null, 3, task.QueuedAtUtc, task.QueuedAtUtc, MessageId: message.Id);
         var detail = SubagentActivityContent.Create(SubagentTaskStatus.Interrupted, "task", turn, message, [tool]);
-        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault());
-        var result = projection.Build(new ActivityPanelQuery(Guid.NewGuid(), task.ParentConversationId, 1), page,
+        var projection = new ActivityPanelProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver());
+        var result = projection.Build(new ActivityPanelQuery(task.ParentConversationId), page,
             new SubagentActivitySnapshot(metadata, detail, "persisted"), false).Sections[0].Detail;
         result?.HistoryCompleteness.Should().Be("partial");
         result?.Message?.Segments.Should().ContainSingle().Which.Markdown.Should().Be("partial");

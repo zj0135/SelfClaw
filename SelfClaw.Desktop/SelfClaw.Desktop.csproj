@@ -32,6 +32,7 @@
     <ProjectReference Include="..\SelfClaw.Core\SelfClaw.Core.csproj" />
     <ProjectReference Include="..\SelfClaw.Infrastructure\SelfClaw.Infrastructure.csproj" />
     <ProjectReference Include="..\SelfClaw.Platform.Windows\SelfClaw.Platform.Windows.csproj" />
+    <ProjectReference Include="..\SelfClaw.Presentation\SelfClaw.Presentation.csproj" />
     <Resource Include="Assets\icon\icon.ico" />
     <None Update="Assets\TranscriptVue\*;Assets\TranscriptVue\**\*">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>

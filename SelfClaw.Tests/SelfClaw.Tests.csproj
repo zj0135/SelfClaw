@@ -32,6 +32,7 @@
     <ProjectReference Include="..\SelfClaw.Infrastructure\SelfClaw.Infrastructure.csproj" />
     <ProjectReference Include="..\SelfClaw.LlmProvider\SelfClaw.LlmProvider.csproj" />
     <ProjectReference Include="..\SelfClaw.Platform.Windows\SelfClaw.Platform.Windows.csproj" />
+    <ProjectReference Include="..\SelfClaw.Presentation\SelfClaw.Presentation.csproj" />
   </ItemGroup>
 
   <ItemGroup>

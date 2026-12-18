@@ -1,9 +1,9 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
 using System.Text.Json;
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Activities;

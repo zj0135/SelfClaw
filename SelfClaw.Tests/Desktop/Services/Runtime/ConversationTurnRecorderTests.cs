@@ -4,8 +4,7 @@ using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Core.Runtime.Tooling;
 using SelfClaw.Application.Runtime;
-using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Desktop.Services.Transcript.Views;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Runtime;

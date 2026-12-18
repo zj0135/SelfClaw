@@ -32,6 +32,8 @@ using SelfClaw.Platform.Windows.Processes;
 using SelfClaw.Platform.Windows.Security;
 using SelfClaw.Platform.Windows.Terminal;
 using SelfClaw.Platform.Windows.Windowing;
+using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Composition;
@@ -186,6 +188,11 @@ public sealed class DesktopServiceRegistrationTests
                 imageService.GetModelCapabilities("gpt-image-2.5-flare").MaxCount.Should().Be(10);
                 provider.GetRequiredService<ImageGenerationWorkbenchService>().Should().NotBeNull();
                 provider.GetRequiredService<ImageGenerationBridge>().Should().NotBeNull();
+                provider.GetRequiredService<IMediaAssetUriResolver>().Should().BeOfType<WebViewVirtualHostAssetResolver>();
+                provider.GetRequiredService<TranscriptProjection>().Should().NotBeNull();
+                provider.GetRequiredService<ITranscriptProjectionFactory>().Create().Should().NotBeNull();
+                provider.GetRequiredService<ActivityPanelProjection>().Should().NotBeNull();
+                provider.GetRequiredService<ActivityPanelSnapshotBuilder>().Should().NotBeNull();
                 await Task.CompletedTask;
             }
             finally

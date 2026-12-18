@@ -191,7 +191,7 @@ public sealed partial class MainWindow : Window
             var attachmentsRootPath = AttachmentPathRules.ResolveRoot(_storagePaths.AppDataDirectory);
             Directory.CreateDirectory(attachmentsRootPath);
             TranscriptView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                WebViewMediaAssetUrls.AttachmentHostName,
+                WebViewVirtualHostAssetResolver.AttachmentHostName,
                 attachmentsRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
 
@@ -200,7 +200,7 @@ public sealed partial class MainWindow : Window
             var generatedImagesRootPath = GeneratedImagePathRules.ResolveRoot(_storagePaths.AppDataDirectory);
             Directory.CreateDirectory(generatedImagesRootPath);
             TranscriptView.CoreWebView2.SetVirtualHostNameToFolderMapping(
-                WebViewMediaAssetUrls.GeneratedImageHostName,
+                WebViewVirtualHostAssetResolver.GeneratedImageHostName,
                 generatedImagesRootPath,
                 CoreWebView2HostResourceAccessKind.Allow);
 

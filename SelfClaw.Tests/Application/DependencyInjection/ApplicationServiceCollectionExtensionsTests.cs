@@ -21,6 +21,7 @@ using SelfClaw.Application.Terminal;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Agents.Direct.Context;
 using SelfClaw.Infrastructure.Network;
@@ -66,7 +67,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
             }
 
             services.AddSelfClawWindowsPlatform();
-            RegisterShellStubs(services);
+            RegisterShellStubs(services, paths);
             await using var provider = services.BuildServiceProvider();
 
             provider.ValidateSelfClawInfrastructureComposition();
@@ -191,7 +192,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
             });
             services.AddSelfClawWindowsPlatform();
             services.AddSelfClawApplication();
-            RegisterShellStubs(services);
+            RegisterShellStubs(services, paths);
             // Simulate an accidental fallback registration creeping back in.
             services.AddSingleton<INetworkProxySource>(DefaultNetworkProxySource.Instance);
             await using var provider = services.BuildServiceProvider();
@@ -224,7 +225,7 @@ public sealed class ApplicationServiceCollectionExtensionsTests
             services.AddSelfClawInfrastructure(paths);
             services.AddSelfClawWindowsPlatform();
             services.AddSelfClawApplication();
-            RegisterShellStubs(services);
+            RegisterShellStubs(services, paths);
             await using var provider = services.BuildServiceProvider();
 
             var appValidate = () => provider.ValidateSelfClawApplicationComposition();
@@ -288,11 +289,12 @@ public sealed class ApplicationServiceCollectionExtensionsTests
         referenced.Should().NotContain(name => name!.StartsWith("Microsoft.Extensions.AI", StringComparison.OrdinalIgnoreCase));
     }
 
-    private static void RegisterShellStubs(IServiceCollection services)
+    private static void RegisterShellStubs(IServiceCollection services, StoragePaths paths)
     {
         services.AddSingleton<IUiDispatcher, ImmediateUiDispatcher>();
         services.AddSingleton<IUiTimerFactory, ManualUiTimerFactory>();
         services.AddSingleton<IFileDialogService, FakeFileDialogService>();
+        services.AddSingleton<IMediaAssetUriResolver>(new LocalFileAssetUriResolver(paths));
         services.AddSingleton<ITranscriptChangeSink, NoOpTranscriptChangeSink>();
         services.AddSingleton<IShellActivationTarget, NoOpShellActivationTarget>();
         services.AddSingleton<IShellNavigationTarget, NoOpShellNavigationTarget>();

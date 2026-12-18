@@ -7,10 +7,12 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Automation;
+using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Automation;
@@ -331,8 +333,8 @@ public sealed class AutomationBridgeTests : IDisposable
             new DesktopSettingsJsonStore(paths));
         var bridge = new AutomationBridge(
             workbench,
-            paths,
-            new SelfClaw.Desktop.Services.WebView.WebViewHostChannel(),
+            new TranscriptProjectionFactory(paths, new WebViewVirtualHostAssetResolver()),
+            new WebViewHostChannel(),
             new ImmediateUiDispatcher(),
             NullLogger<AutomationBridge>.Instance);
         return new Harness(taskStore, runStore, turns, notifier, bridge);

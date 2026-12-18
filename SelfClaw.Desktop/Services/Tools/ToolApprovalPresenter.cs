@@ -4,6 +4,7 @@ using SelfClaw.Application.Approvals;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Approvals;
 
 namespace SelfClaw.Desktop.Services.Tools;
 
@@ -35,8 +36,28 @@ internal sealed class ToolApprovalPresenter : IDisposable
     public object Capture(string? requestId = null)
     {
         var snapshot = _activity.CurrentSnapshot;
-        return new { type = "tool-approval/state", requestId, revision = Interlocked.Increment(ref _revision),
-            approval = snapshot.Approval, conversationTitle = snapshot.ConversationTitle };
+        var approval = snapshot.Approval is { } request
+            ? new PendingToolApproval(
+                request.ToolExecutionId,
+                request.ConversationId,
+                request.ToolName,
+                request.DisplayName,
+                request.Description,
+                request.ArgumentsJson,
+                snapshot.ConversationTitle,
+                request.SourceKind,
+                request.SourceId,
+                request.TransportSummary,
+                request.AnnotationsJson)
+            : null;
+        return new
+        {
+            type = "tool-approval/state",
+            requestId,
+            revision = Interlocked.Increment(ref _revision),
+            approval,
+            conversationTitle = snapshot.ConversationTitle
+        };
     }
 
     public bool Resolve(Guid id, ToolApprovalDecision decision) => _handler.TryResolve(id, decision);

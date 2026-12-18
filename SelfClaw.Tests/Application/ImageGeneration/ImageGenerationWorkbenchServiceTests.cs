@@ -2,6 +2,8 @@ using FluentAssertions;
 using SelfClaw.Application.ImageGeneration;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
+using SelfClaw.Core.Storage;
 
 namespace SelfClaw.Tests.Application.ImageGeneration;
 
@@ -15,7 +17,8 @@ public sealed class ImageGenerationWorkbenchServiceTests
         var workbench = new ImageGenerationWorkbenchService(
             imageService,
             new EmptyProviderSettingsService(),
-            store);
+            store,
+            new LocalFileAssetUriResolver(StoragePathDefaults.CreateDefault()));
 
         var jobTask = workbench.GenerateAsync(new ImageGenerationWorkbenchRequest(
             ModelProfileId: null,
@@ -35,6 +38,34 @@ public sealed class ImageGenerationWorkbenchServiceTests
             new ImageGenerationWorkbenchRequest(null, "job-caller-cancel", "a lighthouse"),
             callerCts.Token);
         await action.Should().ThrowAsync<OperationCanceledException>();
+    }
+
+    [Fact]
+    public async Task GenerateAsync_resolves_stored_relative_path_through_media_asset_uri_resolver()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "SelfClawTests", Guid.NewGuid().ToString("N"));
+        var paths = StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets"));
+        var resolver = new LocalFileAssetUriResolver(paths);
+        var imageService = new FixedImageGenerationService(
+        [
+            new GeneratedImageItem(new byte[] { 1, 2, 3, 4 }, null, "revised"),
+            new GeneratedImageItem(null, new Uri("https://cdn.example.com/remote.png"), "external")
+        ]);
+        var store = new RecordingGeneratedImageStore();
+        var workbench = new ImageGenerationWorkbenchService(
+            imageService,
+            new EmptyProviderSettingsService(),
+            store,
+            resolver);
+
+        var result = await workbench.GenerateAsync(new ImageGenerationWorkbenchRequest(null, "job-uri-1", "a lighthouse"));
+
+        result.Images.Should().HaveCount(2);
+        result.Images[0].StoredRelativePath.Should().Be("2026-12-16/test.png");
+        result.Images[0].ImageUri.IsFile.Should().BeTrue();
+        result.Images[0].ImageUri.AbsoluteUri.Should().EndWith("/generated-images/2026-12-16/test.png");
+        result.Images[1].StoredRelativePath.Should().BeNull();
+        result.Images[1].ImageUri.Should().Be(new Uri("https://cdn.example.com/remote.png"));
     }
 
     private sealed class BlockingImageGenerationService : IImageGenerationService
@@ -67,6 +98,29 @@ public sealed class ImageGenerationWorkbenchServiceTests
             cancellationToken.ThrowIfCancellationRequested();
             return Task.FromResult(GetModelCapabilities("gpt-image"));
         }
+    }
+
+    private sealed class FixedImageGenerationService(IReadOnlyList<GeneratedImageItem> items) : IImageGenerationService
+    {
+        public Task<ImageGenerationResult> GenerateImagesAsync(
+            Guid? modelProfileId,
+            ImageGenerationRequest request,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(new ImageGenerationResult(items, TimeSpan.FromSeconds(1), modelProfileId));
+
+        public Task<ImageGenerationResult> GenerateImageEditsAsync(
+            Guid? modelProfileId,
+            ImageEditRequest request,
+            CancellationToken cancellationToken = default)
+            => throw new NotSupportedException();
+
+        public ImageGenerationModelCapabilities GetModelCapabilities(string model)
+            => new(["1024x1024"], [ImageGenerationQuality.Standard], [], 10, 4000);
+
+        public Task<ImageGenerationModelCapabilities> GetCapabilitiesForProfileAsync(
+            Guid? modelProfileId,
+            CancellationToken cancellationToken = default)
+            => Task.FromResult(GetModelCapabilities("gpt-image"));
     }
 
     private sealed class RecordingGeneratedImageStore : IGeneratedImageStore

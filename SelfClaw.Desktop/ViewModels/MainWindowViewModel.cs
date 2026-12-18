@@ -4,7 +4,6 @@ using SelfClaw.Application.Runtime;
 using SelfClaw.Application.Workspace;
 using SelfClaw.Application.Agents;
 using SelfClaw.Application.Agents.Definitions;
-using SelfClaw.Desktop.Services.Transcript.Views;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
@@ -12,6 +11,7 @@ using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Desktop.ViewModels;
 

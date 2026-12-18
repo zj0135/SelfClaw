@@ -24,6 +24,7 @@ using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.ViewModels;
@@ -221,7 +222,9 @@ public sealed class ShellStateTests
             var uiDispatcher = new WpfUiDispatcher(Dispatcher.CurrentDispatcher);
             var timerFactory = new WpfUiTimerFactory(Dispatcher.CurrentDispatcher);
             _delivery = new TranscriptDelivery(new WebViewHostChannel(), timerFactory);
-            _publisher = new TranscriptPublisher(new TranscriptProjection(paths), _delivery, uiDispatcher, timerFactory);
+            _publisher = new TranscriptPublisher(
+                new TranscriptProjection(paths, new WebViewVirtualHostAssetResolver()),
+                _delivery, uiDispatcher, timerFactory);
             var turns = new SqliteConversationTurnRepository(database);
             var inputs = new SqliteConversationInputRepository(database);
             _runs = new ConversationRunCoordinator(inputs, inputs, new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);

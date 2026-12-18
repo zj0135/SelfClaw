@@ -1,6 +1,5 @@
 using SelfClaw.Application.ConversationInputs;
 using SelfClaw.Application.Runtime;
-using SelfClaw.Desktop.Services.ConversationInputs.Views;
 using Microsoft.Extensions.Logging;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;

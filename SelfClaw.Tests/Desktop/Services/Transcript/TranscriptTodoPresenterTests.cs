@@ -1,7 +1,7 @@
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime.Tooling;
-using SelfClaw.Desktop.Services.Transcript;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
 

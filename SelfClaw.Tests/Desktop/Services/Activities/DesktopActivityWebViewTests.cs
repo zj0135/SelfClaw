@@ -1,20 +1,21 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
-using SelfClaw.Desktop.Services.Transcript;
-using System.Windows.Threading;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using FluentAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Runtime.Agent;
 using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.Threading;
+using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
-using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 using Xunit.Abstractions;
 
@@ -39,9 +40,12 @@ public sealed class DesktopActivityWebViewTests(ITestOutputHelper output)
             var timerFactory = new WpfUiTimerFactory(Dispatcher.CurrentDispatcher);
             using var delivery = new TranscriptDelivery(channel, timerFactory);
             var source = new ActivityPanelTestScope(parent.Id);
+            var defaultPaths = StoragePathDefaults.CreateDefault();
             using var publisher = new ActivityPanelPublisher(activity.Service,
-                new ActivityPanelSnapshotBuilder(activity.Service, StoragePathDefaults.CreateDefault()), source, channel,
-                uiDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
+                new ActivityPanelSnapshotBuilder(
+                    activity.Service,
+                    new ActivityPanelProjection(defaultPaths, new WebViewVirtualHostAssetResolver())),
+                source, channel, uiDispatcher, NullLogger<ActivityPanelPublisher>.Instance);
             var bridge = new ActivityPanelBridge(publisher, activity.Service, activity.CreateCoordinator(), channel, uiDispatcher);
             using var webView = new WebView2();
             var window = new Window { Content = webView, Width = 1280, Height = 800, ShowInTaskbar = false, ShowActivated = false, Title = "SelfClaw activity verification" };

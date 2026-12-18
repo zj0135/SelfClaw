@@ -6,6 +6,7 @@ using SelfClaw.Desktop.Services.Activities;
 using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Activities;
 
 namespace SelfClaw.Tests.TestDoubles;
 
@@ -23,8 +24,11 @@ internal sealed class ActivityPanelTestContext : IDisposable
             trace?.WriteLine(json);
         });
         Channel.MarkReady();
+        var defaultPaths = StoragePathDefaults.CreateDefault();
         Publisher = new ActivityPanelPublisher(activity.Service,
-            new ActivityPanelSnapshotBuilder(activity.Service, StoragePathDefaults.CreateDefault()),
+            new ActivityPanelSnapshotBuilder(
+                activity.Service,
+                new ActivityPanelProjection(defaultPaths, new WebViewVirtualHostAssetResolver())),
             Source, Channel, Dispatcher, NullLogger<ActivityPanelPublisher>.Instance);
     }
 

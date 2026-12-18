@@ -12,12 +12,12 @@ using SelfClaw.Application.AgentActivity;
 using SelfClaw.Desktop.Services.Agents;
 using SelfClaw.Application.Agents.Definitions;
 using SelfClaw.Desktop.Services.ConversationInputs;
-using SelfClaw.Desktop.Services.ConversationInputs.Views;
 using SelfClaw.Application.Runtime;
 using SelfClaw.Desktop.Services.Tools;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Infrastructure.Attachments;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
+using SelfClaw.Presentation.ConversationInputs;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.ConversationInputs;

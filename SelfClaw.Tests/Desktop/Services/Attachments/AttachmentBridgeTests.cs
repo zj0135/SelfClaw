@@ -6,9 +6,9 @@ using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.Attachments;
-using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Attachments;
@@ -267,9 +267,12 @@ public sealed class AttachmentBridgeTests : IDisposable
             Guid.NewGuid(), conversationId, turn.Id, 1, MessageRole.User, "look", MessageStatus.Sealed,
             now, now, Attachments: [record]);
 
-        var projected = new TranscriptMessageProjector(_storagePaths).Build(message, turn, []);
+        var resolver = new WebViewVirtualHostAssetResolver();
+        var projected = new TranscriptMessageProjector(_storagePaths, resolver).Build(message, turn, []);
 
-        WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentsRoot, record.StoragePath, out var bridgeUrl).Should().BeTrue();
+        AttachmentPathRules.TryResolveExistingRelativePath(_attachmentsRoot, record.StoragePath, out var relativePath)
+            .Should().BeTrue();
+        var bridgeUrl = resolver.ResolveAttachmentUri(relativePath).AbsoluteUri;
         projected.Attachments.Should().ContainSingle().Which.SourceUrl.Should()
             .Be(bridgeUrl)
             .And.Be($"https://attachments.selfclaw.local/{conversationId:D}/{record.Id:D}.png");
@@ -284,7 +287,11 @@ public sealed class AttachmentBridgeTests : IDisposable
     }
 
     private AttachmentBridge CreateBridge()
-        => new(new AttachmentAppService(_store, _fileDialogs, _storagePaths), _channel, new ImmediateUiDispatcher());
+        => new(
+            new AttachmentAppService(_store, _fileDialogs, _storagePaths),
+            new WebViewVirtualHostAssetResolver(),
+            _channel,
+            new ImmediateUiDispatcher());
 
     private static Task HandleAsync(AttachmentBridge bridge, string type, object payload)
         => bridge.HandleAsync(type, JsonSerializer.SerializeToElement(payload), ownerHandle: 42, CancellationToken.None);

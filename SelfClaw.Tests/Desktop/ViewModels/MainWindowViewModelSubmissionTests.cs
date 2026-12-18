@@ -20,6 +20,7 @@ using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.Desktop.ViewModels;
 
@@ -177,7 +178,7 @@ public sealed class MainWindowViewModelSubmissionTests
             var turns = new RecordingConversationTurnRepository(repository);
             var inputStore = new EmptyConversationInputRepository();
             var runs = new ConversationRunCoordinator(inputStore, new EmptyConversationInputSteeringStore(), new ConversationInputChangeNotifier(), NullLogger<ConversationRunCoordinator>.Instance);
-            var projection = new TranscriptProjection(storagePaths);
+            var projection = new TranscriptProjection(storagePaths, new WebViewVirtualHostAssetResolver());
             var hostMessages = new List<string>();
             var channel = new WebViewHostChannel();
             TranscriptDelivery? delivery = null;

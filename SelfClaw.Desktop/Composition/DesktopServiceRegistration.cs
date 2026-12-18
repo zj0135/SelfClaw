@@ -43,6 +43,9 @@ using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Infrastructure;
 using SelfClaw.Infrastructure.Automation;
 using SelfClaw.Platform.Windows;
+using SelfClaw.Presentation;
+using SelfClaw.Presentation.Activities;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Desktop.Composition;
 
@@ -70,6 +73,7 @@ internal static class DesktopServiceRegistration
         });
         services.AddSelfClawWindowsPlatform();
         services.AddSelfClawApplication();
+        services.AddSelfClawPresentation();
         services.AddSelfClawDesktop(dispatcher);
         return services;
     }
@@ -104,14 +108,13 @@ internal static class DesktopServiceRegistration
                 provider.GetRequiredService<AutomationSchedulerHost>()
                     .HandleTickerAsync(taskId, scheduledForUtc, cancellationToken));
 
+        services.AddSingleton<IMediaAssetUriResolver, WebViewVirtualHostAssetResolver>();
         services.AddSingleton<ToolApprovalPresenter>();
         services.AddSingleton<UserQuestionPresenter>();
         services.AddSingleton<ConversationInputPublisher>();
         services.AddSingleton<ConversationInputBridge>();
-        services.AddSingleton<TranscriptProjection>();
         services.AddSingleton<WebViewHostChannel>();
         services.AddSingleton<TranscriptDelivery>();
-        services.AddSingleton<ActivityPanelSnapshotBuilder>();
         services.AddSingleton(serviceProvider => new ActivityPanelPublisher(
             serviceProvider.GetRequiredService<SubagentActivityService>(),
             serviceProvider.GetRequiredService<ActivityPanelSnapshotBuilder>(),

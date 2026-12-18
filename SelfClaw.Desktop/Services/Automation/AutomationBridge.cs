@@ -3,25 +3,23 @@ using Microsoft.Extensions.Logging;
 using SelfClaw.Application.Automation;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
-using SelfClaw.Core.Options;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Desktop.Services.Automation;
 
 /// <summary>
 /// Thin WebView protocol adapter for <c>automation/*</c>. Business orchestration lives in
-/// <see cref="AutomationWorkbenchService"/>; history transcript projection stays here until Phase 5a
-/// introduces <c>ITranscriptProjectionFactory</c>.
+/// <see cref="AutomationWorkbenchService"/>; history transcript projection uses
+/// <see cref="ITranscriptProjectionFactory"/>.
 /// </summary>
 internal sealed class AutomationBridge : IDisposable
 {
     private const string MessagePrefix = "automation/";
 
     private readonly AutomationWorkbenchService _workbench;
-    private readonly TranscriptProjection _transcriptProjection;
+    private readonly ITranscriptProjectionFactory _projectionFactory;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<AutomationBridge> _logger;
@@ -29,19 +27,19 @@ internal sealed class AutomationBridge : IDisposable
 
     public AutomationBridge(
         AutomationWorkbenchService workbench,
-        StoragePaths storagePaths,
+        ITranscriptProjectionFactory projectionFactory,
         WebViewHostChannel channel,
         IUiDispatcher dispatcher,
         ILogger<AutomationBridge> logger)
     {
         ArgumentNullException.ThrowIfNull(workbench);
-        ArgumentNullException.ThrowIfNull(storagePaths);
+        ArgumentNullException.ThrowIfNull(projectionFactory);
         ArgumentNullException.ThrowIfNull(channel);
         ArgumentNullException.ThrowIfNull(dispatcher);
         ArgumentNullException.ThrowIfNull(logger);
 
         _workbench = workbench;
-        _transcriptProjection = new TranscriptProjection(storagePaths);
+        _projectionFactory = projectionFactory;
         _channel = channel;
         _dispatcher = dispatcher;
         _logger = logger;
@@ -408,8 +406,8 @@ internal sealed class AutomationBridge : IDisposable
             return new { items = Array.Empty<TranscriptRenderItem>() };
         }
 
-        _transcriptProjection.Invalidate();
-        var state = _transcriptProjection.Build(new TranscriptProjectionRequest(
+        var projection = _projectionFactory.Create();
+        var state = projection.Build(new TranscriptProjectionRequest(
             transcriptData.Messages,
             transcriptData.Turns,
             transcriptData.ToolRuns,

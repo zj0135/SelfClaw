@@ -11,6 +11,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
 using SelfClaw.Desktop.Services.ImageGeneration;
 using SelfClaw.Core.Options;
+using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.ImageGeneration;
 using Xunit;
 
@@ -152,7 +153,8 @@ public sealed class ImageGenerationBridgeTests
         var workbench = new ImageGenerationWorkbenchService(
             service ?? new CapturingImageGenerationService(),
             new StubSettingsService(state),
-            new GeneratedImageFileStore(paths));
+            new GeneratedImageFileStore(paths),
+            new WebViewVirtualHostAssetResolver());
         return new ImageGenerationBridge(workbench);
     }
 

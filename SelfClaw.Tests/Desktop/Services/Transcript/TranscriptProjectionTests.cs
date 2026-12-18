@@ -1,10 +1,10 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
 using FluentAssertions;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime.Tooling;
-using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Core.Options;
+using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
 
@@ -367,7 +367,9 @@ public sealed class TranscriptProjectionTests
         var tool = new ToolExecutionRecord(toolId, conversationId, "read_file", "{}", ToolExecutionStatus.Completed,
             "Read file", "call-1", 50, now, now, MessageId: messageId, ResultContent: "recorded content");
         var root = Path.Combine(Path.GetTempPath(), "SelfClawProjectionTests");
-        var detailProjector = new TranscriptMessageProjector(StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets")));
+        var detailProjector = new TranscriptMessageProjector(
+            StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets")),
+            new WebViewVirtualHostAssetResolver());
         var main = CreateProjection().Build(CreateRequest(messages: [message], toolRuns: [tool]))
             ?? throw new InvalidOperationException("Missing main projection.");
         var detail = detailProjector.Build(message, PresentationHistory.Turn(message), [tool]);
@@ -440,7 +442,8 @@ public sealed class TranscriptProjectionTests
     {
         var root = Path.Combine(Path.GetTempPath(), "SelfClawProjectionTests");
         return new TranscriptProjection(
-            StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets")));
+            StoragePathDefaults.Create(root, Path.Combine(root, "selfclaw.db"), Path.Combine(root, "secrets")),
+            new WebViewVirtualHostAssetResolver());
     }
 
     [Fact]

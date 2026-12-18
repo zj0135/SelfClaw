@@ -1,10 +1,10 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
 using System.Diagnostics;
 using FluentAssertions;
 using SelfClaw.Tests.TestDoubles;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Core.Options;
+using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Transcript;
 using Xunit.Abstractions;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
@@ -37,7 +37,7 @@ public sealed class TranscriptProjectionPerformanceTests
             tools[index] = new(toolId, conversation, "read_file", "{}", ToolExecutionStatus.Completed, "read", null, 1, now, now,
                 MessageId: id, ResultContent: "stable output");
         }
-        var projection = new TranscriptProjection(StoragePathDefaults.CreateDefault());
+        var projection = new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver());
         var request = new TranscriptProjectionRequest(messages, PresentationHistory.Turns(messages), tools, [], [], conversation, false, false, null, "direct", "build", "Build", 0, "require-approval");
         var original = projection.Build(request) ?? throw new InvalidOperationException("Missing initial projection.");
         var allocations = new List<long>();

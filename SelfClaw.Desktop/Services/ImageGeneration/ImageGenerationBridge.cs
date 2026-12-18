@@ -8,14 +8,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SelfClaw.Application.ImageGeneration;
 using SelfClaw.Core.Models;
-using SelfClaw.Desktop.Services.WebView;
+using GeneratedImageItem = SelfClaw.Presentation.ImageGeneration.GeneratedImageItem;
 
 namespace SelfClaw.Desktop.Services.ImageGeneration;
 
 /// <summary>
 /// Thin WebView protocol adapter mapping <c>image-generation/*</c> onto
-/// <see cref="ImageGenerationWorkbenchService"/> and translating stored relative paths to
-/// generated-images virtual host URLs.
+/// <see cref="ImageGenerationWorkbenchService"/>.
 /// </summary>
 internal sealed class ImageGenerationBridge
 {
@@ -163,18 +162,8 @@ internal sealed class ImageGenerationBridge
         };
     }
 
-    private static object ToImageWire(GeneratedImageArtifact artifact)
-    {
-        var url = artifact.StoredRelativePath is not null
-            ? WebViewMediaAssetUrls.CreateGeneratedImageSourceUrl(artifact.StoredRelativePath)
-            : artifact.ExternalUri?.ToString();
-        return new
-        {
-            id = artifact.Id,
-            url,
-            revisedPrompt = artifact.RevisedPrompt
-        };
-    }
+    private static GeneratedImageItem ToImageWire(GeneratedImageArtifact artifact)
+        => new(artifact.Id, artifact.ImageUri.AbsoluteUri, artifact.RevisedPrompt);
 
     private static object ToModelWire(ImageGenerationModelItem item)
     {

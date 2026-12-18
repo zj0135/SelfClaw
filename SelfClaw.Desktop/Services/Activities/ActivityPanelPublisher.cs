@@ -4,6 +4,7 @@ using SelfClaw.Core.Interfaces;
 using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Application.Subagents;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Activities;
 
 namespace SelfClaw.Desktop.Services.Activities;
 
@@ -16,7 +17,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
     private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<ActivityPanelPublisher> _logger;
     private readonly ActivityPanelDelivery _delivery;
-    private ActivityPanelQuery? _query;
+    private ActivityPanelSubscription? _query;
     private Guid? _observedParent;
     private long _generation;
     private long _revision;
@@ -50,7 +51,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
         if (parent != expectedParent) throw new InvalidOperationException("activity-scope-mismatch");
         Reset();
         _observedParent = parent;
-        _query = new ActivityPanelQuery(subscriptionId, parent, ++_generation);
+        _query = new ActivityPanelSubscription(subscriptionId, parent, ++_generation);
         return RespondAsync(_query, requestId, cancellationToken);
     }
 
@@ -75,7 +76,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
         return RespondAsync(_query, requestId, cancellationToken);
     }
 
-    internal ActivityPanelQuery RequireSubscription(Guid subscriptionId)
+    internal ActivityPanelSubscription RequireSubscription(Guid subscriptionId)
     {
         _dispatcher.VerifyAccess();
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -108,7 +109,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
         _channel.ReadyChanged -= OnReadyChanged;
     }
 
-    private async Task RespondAsync(ActivityPanelQuery query, string? requestId, CancellationToken cancellationToken)
+    private async Task RespondAsync(ActivityPanelSubscription query, string? requestId, CancellationToken cancellationToken)
     {
         var state = await BuildAsync(query, cancellationToken).ConfigureAwait(false);
         await _dispatcher.InvokeAsync(() =>
@@ -122,8 +123,17 @@ internal sealed class ActivityPanelPublisher : IDisposable
         });
     }
 
-    private Task<ActivityPanelWireState> BuildAsync(ActivityPanelQuery query, CancellationToken cancellationToken)
-        => Task.Run(() => _builder.BuildAsync(query, cancellationToken), cancellationToken);
+    private async Task<ActivityPanelWireState> BuildAsync(ActivityPanelSubscription query, CancellationToken cancellationToken)
+    {
+        var state = await Task.Run(() => _builder.BuildAsync(query.ToQuery(), cancellationToken), cancellationToken);
+        return new ActivityPanelWireState(
+            query.SubscriptionId,
+            state.ParentConversationId,
+            0,
+            state.Sections,
+            StateError: state.StateError,
+            CaptureSequence: state.CaptureSequence);
+    }
 
     private void OnActivityChanged(Guid parent)
     {
@@ -180,7 +190,7 @@ internal sealed class ActivityPanelPublisher : IDisposable
         _delivery.Offer(state);
     }
 
-    private bool IsCurrent(ActivityPanelQuery query)
+    private bool IsCurrent(ActivityPanelSubscription query)
         => !_disposed && _query?.Generation == query.Generation && _source.CaptureActivityParent() == query.ParentConversationId &&
            (query.ParentConversationId is not Guid parent || !_activity.IsScopeClosed(parent));
 

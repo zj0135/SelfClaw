@@ -1,9 +1,9 @@
 using FluentAssertions;
 using SelfClaw.Core.Models;
 using SelfClaw.Core.Runtime;
-using SelfClaw.Desktop.Services.Transcript;
-using SelfClaw.Desktop.Services.Transcript.Views;
 using SelfClaw.Core.Options;
+using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
 
@@ -86,5 +86,6 @@ public sealed class TranscriptTurnOutcomeTests
     private static TranscriptProjectionRequest Request(IReadOnlyList<MessageRecord> messages, IReadOnlyList<ConversationTurnRecord> turns)
         => new(messages, turns, [], [], [], turns.FirstOrDefault()?.ConversationId, false, false, null, "direct", "build", "Build", 0, "requireApproval");
 
-    private static TranscriptProjection Projection() => new(StoragePathDefaults.CreateDefault());
+    private static TranscriptProjection Projection()
+        => new(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver());
 }

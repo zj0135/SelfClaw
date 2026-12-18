@@ -3,6 +3,7 @@ using SelfClaw.Application.Questions;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Runtime;
 using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Questions;
 
 namespace SelfClaw.Desktop.Services.Questions;
 
@@ -54,26 +55,20 @@ internal sealed class UserQuestionPresenter : IDisposable
 
     // Projected field by field instead of shipping the record: the dock reads this shape, and a turn id it
     // never uses would become part of the frontend contract.
-    private static object? Project(UserQuestionRequest? question)
+    private static PendingUserQuestion? Project(UserQuestionRequest? question)
         => question is null
             ? null
-            : new
-            {
-                requestId = question.RequestId,
-                conversationId = question.ConversationId,
-                prompts = question.Prompts.Select(prompt => new
-                {
-                    promptId = prompt.PromptId,
-                    header = prompt.Header,
-                    question = prompt.Question,
-                    multiSelect = prompt.MultiSelect,
-                    options = prompt.Options.Select(option => new
-                    {
-                        label = option.Label,
-                        description = option.Description
-                    })
-                })
-            };
+            : new PendingUserQuestion(
+                question.RequestId,
+                question.ConversationId,
+                question.Prompts.Select(prompt => new PendingUserQuestionPrompt(
+                    prompt.PromptId,
+                    prompt.Header,
+                    prompt.Question,
+                    prompt.MultiSelect,
+                    prompt.Options.Select(option => new PendingUserQuestionOption(
+                        option.Label,
+                        option.Description)).ToArray())).ToArray());
 
     private void OnReadyChanged(bool ready) { if (ready) Publish(force: true); }
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using SelfClaw.Application.Attachments;
 using SelfClaw.Core.Interfaces;
 using SelfClaw.Core.Models;
+using SelfClaw.Core.Storage;
 using SelfClaw.Desktop.Services.WebView;
 
 namespace SelfClaw.Desktop.Services.Attachments;
@@ -16,18 +17,22 @@ internal sealed class AttachmentBridge
     private const string OperationPrefix = "attachments/";
 
     private readonly AttachmentAppService _attachmentService;
+    private readonly IMediaAssetUriResolver _assetUriResolver;
     private readonly WebViewHostChannel _channel;
     private readonly IUiDispatcher _dispatcher;
 
     public AttachmentBridge(
         AttachmentAppService attachmentService,
+        IMediaAssetUriResolver assetUriResolver,
         WebViewHostChannel channel,
         IUiDispatcher dispatcher)
     {
         ArgumentNullException.ThrowIfNull(attachmentService);
+        ArgumentNullException.ThrowIfNull(assetUriResolver);
         ArgumentNullException.ThrowIfNull(channel);
         ArgumentNullException.ThrowIfNull(dispatcher);
         _attachmentService = attachmentService;
+        _assetUriResolver = assetUriResolver;
         _channel = channel;
         _dispatcher = dispatcher;
     }
@@ -102,7 +107,12 @@ internal sealed class AttachmentBridge
 
     private object ToResponse(MessageAttachmentRecord record)
     {
-        WebViewMediaAssetUrls.TryCreateAttachmentSourceUrl(_attachmentService.AttachmentsRoot, record.StoragePath, out var previewUrl);
+        var previewUrl = AttachmentPathRules.TryResolveExistingRelativePath(
+                _attachmentService.AttachmentsRoot,
+                record.StoragePath,
+                out var relativePath)
+            ? _assetUriResolver.ResolveAttachmentUri(relativePath).AbsoluteUri
+            : null;
         return new
         {
             attachmentId = record.Id.ToString("D"),

@@ -84,6 +84,23 @@ public static class AttachmentPathRules
     }
 
     /// <summary>
+    /// Validates that a stored attachment path belongs to the attachment root and still exists on disk,
+    /// returning its root-relative path for <see cref="Interfaces.IMediaAssetUriResolver"/>.
+    /// </summary>
+    public static bool TryResolveExistingRelativePath(string root, string storagePath, out string relativePath)
+    {
+        if (TryCreateRelativePath(root, storagePath, out var candidate)
+            && TryResolveExistingFile(root, candidate, out _))
+        {
+            relativePath = candidate;
+            return true;
+        }
+
+        relativePath = string.Empty;
+        return false;
+    }
+
+    /// <summary>
     /// Derives the on-disk location from a reference alone, so the sender never gets to name a path.
     /// </summary>
     public static string CreateRelativePath(Guid conversationId, Guid attachmentId, string mediaType)

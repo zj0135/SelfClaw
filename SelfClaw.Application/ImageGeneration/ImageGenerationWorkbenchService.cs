@@ -24,14 +24,16 @@ public sealed class ImageGenerationWorkbenchService
     private readonly IImageGenerationService _imageService;
     private readonly IAiProviderSettingsService _providerSettingsService;
     private readonly IGeneratedImageStore _imageStore;
+    private readonly IMediaAssetUriResolver _assetUriResolver;
     private readonly TimeProvider _timeProvider;
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _activeJobs = new(StringComparer.Ordinal);
 
     public ImageGenerationWorkbenchService(
         IImageGenerationService imageService,
         IAiProviderSettingsService providerSettingsService,
-        IGeneratedImageStore imageStore)
-        : this(imageService, providerSettingsService, imageStore, TimeProvider.System)
+        IGeneratedImageStore imageStore,
+        IMediaAssetUriResolver assetUriResolver)
+        : this(imageService, providerSettingsService, imageStore, assetUriResolver, TimeProvider.System)
     {
     }
 
@@ -39,16 +41,19 @@ public sealed class ImageGenerationWorkbenchService
         IImageGenerationService imageService,
         IAiProviderSettingsService providerSettingsService,
         IGeneratedImageStore imageStore,
+        IMediaAssetUriResolver assetUriResolver,
         TimeProvider timeProvider)
     {
         ArgumentNullException.ThrowIfNull(imageService);
         ArgumentNullException.ThrowIfNull(providerSettingsService);
         ArgumentNullException.ThrowIfNull(imageStore);
+        ArgumentNullException.ThrowIfNull(assetUriResolver);
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         _imageService = imageService;
         _providerSettingsService = providerSettingsService;
         _imageStore = imageStore;
+        _assetUriResolver = assetUriResolver;
         _timeProvider = timeProvider;
     }
 
@@ -202,6 +207,7 @@ public sealed class ImageGenerationWorkbenchService
                 var stored = await _imageStore.SaveAsync(bytes, now, cancellationToken).ConfigureAwait(false);
                 artifacts.Add(new GeneratedImageArtifact(
                     stored.Id.ToString("N"),
+                    _assetUriResolver.ResolveGeneratedImageUri(stored.RelativePath),
                     stored.RelativePath,
                     ExternalUri: null,
                     item.RevisedPrompt));
@@ -211,6 +217,7 @@ public sealed class ImageGenerationWorkbenchService
                 // A gateway that ignores the byte request answers with its own URL; it is not ours to cache.
                 artifacts.Add(new GeneratedImageArtifact(
                     Guid.NewGuid().ToString("N"),
+                    imageUri,
                     StoredRelativePath: null,
                     ExternalUri: imageUri,
                     item.RevisedPrompt));

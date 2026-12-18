@@ -1,7 +1,7 @@
 using FluentAssertions;
-using SelfClaw.Desktop.Services.Activities;
-using SelfClaw.Desktop.Services.Activities.Models;
 using SelfClaw.Core.Options;
+using SelfClaw.Desktop.Services.WebView;
+using SelfClaw.Presentation.Activities;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Activities;
@@ -13,8 +13,11 @@ public sealed class ActivityPanelSnapshotBuilderTests
     {
         using var activity = new SubagentActivityTestContext();
         var task = await activity.CreateTaskAsync(claim: false);
-        var builder = new ActivityPanelSnapshotBuilder(activity.Service, StoragePathDefaults.CreateDefault());
-        var query = new ActivityPanelQuery(Guid.NewGuid(), task.ParentConversationId, 1, TaskId: task.Id);
+        var paths = StoragePathDefaults.CreateDefault();
+        var builder = new ActivityPanelSnapshotBuilder(
+            activity.Service,
+            new ActivityPanelProjection(paths, new WebViewVirtualHostAssetResolver()));
+        var query = new ActivityPanelQuery(task.ParentConversationId, TaskId: task.Id);
         activity.Reader.AfterDetailReadAsync = () => throw new InvalidOperationException("temporary-read-failure");
         var failed = await builder.BuildAsync(query, CancellationToken.None);
         failed.StateError.Should().Be("temporary-read-failure");

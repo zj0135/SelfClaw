@@ -36,6 +36,7 @@ using SelfClaw.Desktop.Services.Workspace;
 using SelfClaw.Desktop.Services.Workspace.Abstractions;
 using SelfClaw.Desktop.ViewModels;
 using SelfClaw.Infrastructure.Attachments;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.Desktop.Services.WebView;
 
@@ -630,15 +631,17 @@ public sealed class WebViewMessageRouterTests
             HostChannel.Attach(PostedJson.Add);
             var uiDispatcher = new ImmediateUiDispatcher();
             var timerFactory = new ManualUiTimerFactory();
+            var assetUriResolver = new WebViewVirtualHostAssetResolver();
             _transcriptDelivery = new TranscriptDelivery(HostChannel, timerFactory);
             _transcriptPublisher = new TranscriptPublisher(
-                new TranscriptProjection(storagePaths),
+                new TranscriptProjection(storagePaths, assetUriResolver),
                 _transcriptDelivery,
                 uiDispatcher,
                 timerFactory);
             var fileDialogs = new FakeFileDialogService();
             var attachmentBridge = new AttachmentBridge(
                 new AttachmentAppService(new AttachmentStore(storagePaths), fileDialogs, storagePaths),
+                assetUriResolver,
                 HostChannel,
                 uiDispatcher);
             var turns = new RecordingConversationTurnRepository(ConversationRepository);

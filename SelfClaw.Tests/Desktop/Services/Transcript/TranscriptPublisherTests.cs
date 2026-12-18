@@ -1,4 +1,3 @@
-using SelfClaw.Desktop.Services.Transcript.Views;
 using System.Text.Json;
 using System.Windows.Threading;
 using FluentAssertions;
@@ -6,6 +5,7 @@ using SelfClaw.Desktop.Services.Threading;
 using SelfClaw.Desktop.Services.Transcript;
 using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Core.Options;
+using SelfClaw.Presentation.Transcript;
 using SelfClaw.Tests.TestDoubles;
 
 namespace SelfClaw.Tests.Desktop.Services.Transcript;
@@ -26,7 +26,7 @@ public sealed class TranscriptPublisherTests
             using var delivery = new TranscriptDelivery(channel, timerFactory);
             channel.Attach(messages.Add);
             channel.MarkReady();
-            using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault()), delivery, uiDispatcher, timerFactory);
+            using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
             var captures = 0;
             publisher.Attach(autoScroll => { captures++; return CreateRequest("current", autoScroll); });
             var failures = new List<Exception>();
@@ -67,7 +67,8 @@ public sealed class TranscriptPublisherTests
             StoragePathDefaults.Create(
                 storageRoot,
                 Path.Combine(storageRoot, "selfclaw.db"),
-                Path.Combine(storageRoot, "secrets")));
+                Path.Combine(storageRoot, "secrets")),
+            new WebViewVirtualHostAssetResolver());
         using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var agentName = "first";
         publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
@@ -94,7 +95,7 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(hostMessages.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault()), delivery, uiDispatcher, timerFactory);
+        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var agentName = "first";
         publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
 
@@ -129,7 +130,8 @@ public sealed class TranscriptPublisherTests
             StoragePathDefaults.Create(
                 storageRoot,
                 Path.Combine(storageRoot, "selfclaw.db"),
-                Path.Combine(storageRoot, "secrets")));
+                Path.Combine(storageRoot, "secrets")),
+            new WebViewVirtualHostAssetResolver());
         using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var agentName = "first";
         publisher.Attach(autoScroll => CreateRequest(agentName, autoScroll));
@@ -159,7 +161,8 @@ public sealed class TranscriptPublisherTests
             StoragePathDefaults.Create(
                 storageRoot,
                 Path.Combine(storageRoot, "selfclaw.db"),
-                Path.Combine(storageRoot, "secrets")));
+                Path.Combine(storageRoot, "secrets")),
+            new WebViewVirtualHostAssetResolver());
         using var publisher = new TranscriptPublisher(projection, delivery, uiDispatcher, timerFactory);
         var request = CreateRequest("build", false) with { IsBusy = true, IsContinuation = true };
         publisher.Attach(_ => request);
@@ -182,7 +185,7 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault()), delivery, uiDispatcher, timerFactory);
+        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var turn = new SelfClaw.Core.Models.ConversationTurnRecord(Guid.NewGuid(), Guid.NewGuid(),
             SelfClaw.Core.Runtime.AgentExecutionMode.Direct, SelfClaw.Core.Runtime.DirectTurnOrigin.Interactive,
@@ -212,7 +215,7 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault()), delivery, uiDispatcher, timerFactory);
+        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var firstTurn = UsageTurn(now, inputTokens: 1_000, outputTokens: 100);
         var request = CreateRequest("build", false) with { Turns = [firstTurn] };
@@ -243,7 +246,7 @@ public sealed class TranscriptPublisherTests
         using var delivery = new TranscriptDelivery(channel, timerFactory);
         channel.Attach(sent.Add);
         channel.MarkReady();
-        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault()), delivery, uiDispatcher, timerFactory);
+        using var publisher = new TranscriptPublisher(new TranscriptProjection(StoragePathDefaults.CreateDefault(), new WebViewVirtualHostAssetResolver()), delivery, uiDispatcher, timerFactory);
         var now = DateTimeOffset.UtcNow;
         var conversationId = Guid.NewGuid();
         var messageId = Guid.NewGuid();

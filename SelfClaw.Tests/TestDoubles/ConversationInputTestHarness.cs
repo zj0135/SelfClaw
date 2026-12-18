@@ -20,6 +20,7 @@ using SelfClaw.Desktop.Services.WebView;
 using SelfClaw.Infrastructure.Data.Sqlite;
 using SelfClaw.Infrastructure.Data.Sqlite.Repositories;
 using SelfClaw.Infrastructure.Extensions;
+using SelfClaw.Presentation.Transcript;
 
 namespace SelfClaw.Tests.TestDoubles;
 
@@ -49,7 +50,9 @@ internal sealed class ConversationInputTestHarness : IDisposable
         var uiDispatcher = new ImmediateUiDispatcher();
         var timerFactory = new ManualUiTimerFactory();
         _delivery = new TranscriptDelivery(new WebViewHostChannel(), timerFactory);
-        _publisher = new TranscriptPublisher(new TranscriptProjection(Fixture.Paths), _delivery, uiDispatcher, timerFactory);
+        _publisher = new TranscriptPublisher(
+            new TranscriptProjection(Fixture.Paths, new WebViewVirtualHostAssetResolver()),
+            _delivery, uiDispatcher, timerFactory);
         Agents = new AgentSettingsService(new DesktopAgentDefinitionService(Fixture.Paths),
             new SubagentDefinitionCatalog(Fixture.Paths), new EmptyExtensionSettingsService(),
             new ExtensionStateChangeNotifier());
